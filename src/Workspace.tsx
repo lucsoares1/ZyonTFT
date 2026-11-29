@@ -1,3 +1,4 @@
+import { itemIcon, augmentIcon } from "./data";
 import {ChampionTable} from './ChampionTable';
 import { useState, useContext } from "react";
 import { PivotTiersContext, PivotAugmentContext } from "./PivotGuide";
@@ -448,14 +449,13 @@ export function Database({
       {tab === "augments" ? (
         <section className="pivot-augments" tabIndex={0} aria-label="Lista de aprimoramentos">
           <p>
-            Tiers editoriais do PivotTFT para o patch {dataset.patch}. A escolha
-            depende da sua composição.
+            {dataset.set === 19 ? "Aprimoramentos disponíveis no Set 19 PBE." : `Tiers editoriais do PivotTFT para o patch ${dataset.patch}. A escolha depende da sua composição.`}
           </p>
           <div className="pivot-augment-list">
             {augmentRows.map((a) => (
               <div key={a.id}>
                 {allAugments[a.id]?.icon ? (
-                  <img src={`./assets/augments/${a.id}.png`} alt="" />
+                  <img className={dataset.set === 19 ? "zy-set19-augment-icon" : undefined} src={augmentIcon(a.id)} alt="" />
                 ) : (
                   <ShieldCheck size={28} />
                 )}
@@ -464,10 +464,10 @@ export function Database({
                   <small>
                     {allAugments[a.id]?.unresolved
                       ? "Nome da fonte, sem correspondência Riot"
-                      : "PivotTFT"}
+                      : dataset.set === 19 ? "PBE" : "PivotTFT"}
                   </small>
                 </span>
-                <b>{a.tier}</b>
+                {a.tier && <b>{a.tier}</b>}
               </div>
             ))}
           </div>
@@ -556,7 +556,7 @@ export function Database({
                           <td>
                             <div className="table-unit item-name">
                               <img
-                                src={`./assets/items/${item.id}.png`}
+                                src={itemIcon(item.id)}
                                 alt=""
                               />
                               <strong>{item.name}</strong>
@@ -576,7 +576,7 @@ export function Database({
                               {item.recipe.map((id, i) => (
                                 <img
                                   key={`${id}-${i}`}
-                                  src={`./assets/items/${id}.png`}
+                                  src={itemIcon(id)}
                                   alt={itemNames[id]}
                                   title={itemNames[id]}
                                 />

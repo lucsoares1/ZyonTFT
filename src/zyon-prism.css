@@ -282,7 +282,7 @@
 }
 .zy-reference-art { position: relative; align-self: stretch; min-height: 128px; overflow: hidden; }
 .zy-reference-art { mask-image: linear-gradient(90deg, #000 74%, transparent); }
-.zy-reference-art>img { position: absolute; left: 50%; top: 50%; width: auto; max-width: none; min-width: 100%; height: max(210px, 195%); min-height: 100%; object-fit: cover; transform: translate(calc(-1 * var(--art-x, 49%)), calc(-1 * var(--art-y, 31%))); }
+:is(.zy-reference-art, .zy-library-art-window)>img { position: absolute; left: 50%; top: 50%; width: auto; max-width: none; min-width: 100%; height: max(210px, 195%); min-height: 100%; object-fit: cover; transform: translate(calc(-1 * var(--art-x, 49%)), calc(-1 * var(--art-y, 31%))); }
 .zy-reference-art[data-carry="DA_18_ElderDragon"] { --art-x: 75%; --art-y: 45%; }
 .zy-reference-art[data-carry="DA_18_Alune"] { --art-x: 75%; --art-y: 30%; }
 .zy-reference-art[data-carry="DA_Draven18"] { --art-x: 49%; --art-y: 31%; }
@@ -372,7 +372,7 @@
 .workspace-v4.zyon-reimagined .detail-tabs button.tab-active { color: #8acaff; background: #2497ff17; }
 .workspace-v4.zyon-reimagined :is(.search-field, select, input) { background-color: #17222f; border-color: #51617870; }
 .workspace-v4.zyon-reimagined :is(.search-field:focus-within, input:focus-visible, select:focus-visible) { border-color: #2497ff; background-color: #1d2e3b; }
-.workspace-v4.zyon-reimagined :is(.planner-studio, .champion-performance-wrap, .friend-card, .shop-calibration, .settings-layout .settings-category>section, .sources-panel section) { background: var(--zy-panel); border-color: var(--zy-edge); }
+.workspace-v4.zyon-reimagined :is(.champion-performance-wrap, .friend-card, .shop-calibration, .settings-layout .settings-category>section, .sources-panel section) { background: var(--zy-panel); border-color: var(--zy-edge); }
 .workspace-v4.zyon-reimagined .studio-pin, .workspace-v4.zyon-reimagined .studio-pin.is-pinned { background: #2497ff12; border-color: #2497ff5c; color: #8acaff; }
 .workspace-v4.zyon-reimagined .settings-layout>nav>button[aria-pressed=true] { color: #b5ddff; background: #2497ff14; }
 .workspace-v4.zyon-reimagined .champion-performance-table th { background: #22303e; }

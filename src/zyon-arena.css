@@ -230,7 +230,7 @@
 .workspace-v4.zyon-reimagined .workspace-actions .primary { background: #6fa8ff; border-color: #6fa8ff; color: #0e1d32; }
 .workspace-v4.zyon-reimagined :is(.detail-toolbar,.database-tabs,.planner-studio-toolbar) { background: #192739; border-color: #3b494f; }
 .workspace-v4.zyon-reimagined :is(.detail-tabs,.database-tabs) button[aria-selected=true],.workspace-v4.zyon-reimagined .library-tabs button[aria-selected=true] { color: #c3dcff; border-bottom-color: #6fa8ff; }
-.workspace-v4.zyon-reimagined :is(.planner-studio,.champion-performance-wrap,.friend-card,.shop-calibration) { background: #172331; border-color: #40505a; }
+.workspace-v4.zyon-reimagined :is(.champion-performance-wrap,.friend-card,.shop-calibration) { background: #172331; border-color: #40505a; }
 .workspace-v4.zyon-reimagined .champion-performance-table th { background: #223147; color: #c0ced3; font-size: 11px; }
 .workspace-v4.zyon-reimagined .champion-performance-table td { height: 64px; border-bottom-color: #35444c; }
 .workspace-v4.zyon-reimagined .champion-profile-open>img { clip-path: var(--arena-hex); width: 42px; height: 48px; border: 0; border-radius: 0; }
@@ -529,7 +529,7 @@
 .workspace-v4.zyon-reimagined .comp-expanded { background: #121519; }
 .workspace-v4.zyon-reimagined :is(.detail-toolbar,.database-tabs,.planner-studio-toolbar) { background: #1b1f25; border-color: #303640; }
 .workspace-v4.zyon-reimagined :is(.search-field,select,input) { background-color: #191d23; border-color: #343c47; }
-.workspace-v4.zyon-reimagined :is(.planner-studio,.champion-performance-wrap,.friend-card,.shop-calibration,.settings-layout .settings-category>section,.sources-panel section) { background: #191c21; border-color: #343b45; }
+.workspace-v4.zyon-reimagined :is(.champion-performance-wrap,.friend-card,.shop-calibration,.settings-layout .settings-category>section,.sources-panel section) { background: #191c21; border-color: #343b45; }
 .workspace-v4.zyon-reimagined .champion-performance-table th { background: #22262d; }
 .workspace-v4.zyon-reimagined .champion-performance-table td { border-color: #303640; }
 .workspace-v4.zyon-reimagined .champion-profile-dialog,.studio-dialog { background: #191d23; border-color: #4b5666; }

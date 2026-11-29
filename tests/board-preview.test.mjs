@@ -2,11 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {boardPositions,championRole} from '../src/planning.mjs';
-import {plannedBoard,publishedBoard} from '../src/board-preview.mjs';
+import {boardPositionCaption,plannedBoard,publishedBoard} from '../src/board-preview.mjs';
 import {planForLevel,shopRules} from '../src/level-planner.mjs';
 const catalog=Object.fromEntries(JSON.parse(fs.readFileSync('src/generated/catalog.json')).champions.map(c=>[c.id,c]));
 const {comps}=JSON.parse(fs.readFileSync('src/generated/pivot.json'));
 const kayle=comps.find(c=>c.name==='Lunar Kayle');
+
+test('board captions attribute the cells for the current view', () => {
+  for (const source of ['Blitz','MetaTFT','PivotTFT']) {
+    const comp = {style:'Fast 8',source:{name:source},champions:['a','b'],positions:{a:0,b:24}};
+    assert.equal(boardPositionCaption(comp), `Posicionamento do guia ${source}.`);
+    assert.equal(boardPositionCaption(comp,{positions:{a:0}}), `Posicionamento de ${source}, complementado pelo Zyon.`);
+    assert.equal(boardPositionCaption(comp,{positions:{}}), 'Posicionamento sugerido pelo Zyon.');
+    assert.equal(boardPositionCaption({...comp,style:'Personalizada'}), 'Posições do seu plano.');
+  }
+});
 const sorted=value=>Object.fromEntries(Object.entries(value).sort());
 
 test('published level six keeps the same saved cells and equipment as adaptive progression',()=>{
@@ -63,4 +73,20 @@ test('manual saved positions survive every preview and retain valid unique cells
   assert.equal(board.positions[kayle.carry],26);
   assert.equal(new Set(Object.values(board.positions)).size,board.champions.length);
   assert.equal(JSON.stringify(manual),before);
+});
+
+
+test("bench returns use the next published level or final roster", async () => {
+  const { nextBoardReturn, publishedLevelRoute } = await import("../src/board-preview.mjs");
+  const comp = { champions: ["later", "final-only"], pivot: { levels: [
+    { level: 5, units: ["later", "sold", "final-only"] },
+    { level: 6, units: ["replacement"] },
+    { level: 8, units: ["later"] },
+    { level: 7, units: ["replacement"], boards: [{ units: ["later"] }] },
+  ] } };
+  const route = publishedLevelRoute(comp);
+  assert.equal(nextBoardReturn("later", 6, route), 7);
+  assert.equal(nextBoardReturn("final-only", 6, route), "final");
+  assert.equal(nextBoardReturn("sold", 6, route), undefined);
+  assert.equal(nextBoardReturn("later", Infinity, route), undefined);
 });

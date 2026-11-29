@@ -12,7 +12,7 @@ import {
 import { byId, portrait, type Comp } from "./data";
 import { BoardPanel, Items } from "./TftPanels";
 import {LevelRail} from "./LevelRail";
-import { plannedBoard } from "./board-preview.mjs";
+import { nextBoardReturn, plannedBoard } from "./board-preview.mjs";
 import {
   planForLevel,
   shopRules,
@@ -73,6 +73,9 @@ export function LevelGuide({
 }) {
   const plan = useMemo(() => planForLevel(comp, byId, value), [comp, value]);
   const { context, strategy, team, decision } = plan;
+  const levelRoute = Object.entries(plan.teams).map(([level, team]) => ({level:Number(level), units:team.ids}));
+  const bench = plan.leaving.filter(id => nextBoardReturn(id, context.level, levelRoute) !== undefined);
+  const departures = plan.leaving.filter(id => !bench.includes(id));
   const update = (change: Partial<LevelContext>) =>
     onChange({ ...context, ...change });
   const preview = useMemo(() => plannedBoard(comp, byId, plan, context.copies), [comp, plan, context.copies]);
@@ -95,44 +98,46 @@ export function LevelGuide({
           <SlidersHorizontal size={13} /> Situação manual
         </span>
       </header>
-      <LevelRail levels={[2,3,4,5,6,7,8,9,10]} value={context.level} target={strategy.targetLevel}
-        onChange={level=>update({level})} trackClass="level-selector" label="Nível da partida"/>
-      <div className="level-context">
-        <label>
-          <Coins size={13} /> Ouro{" "}
-          <input
-            aria-label="Ouro disponível"
-            type="number"
-            min="0"
-            max="999"
-            value={context.gold}
-            onChange={(e) => update({ gold: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          <Heart size={13} /> Vida{" "}
-          <input
-            aria-label="Vida atual"
-            type="number"
-            min="1"
-            max="200"
-            value={context.hp}
-            onChange={(e) => update({ hp: Number(e.target.value) })}
-          />
-        </label>
-        <label>
-          Tabuleiro{" "}
-          <select
-            aria-label="Força do tabuleiro"
-            value={context.strength}
-            onChange={(e) =>
-              update({ strength: e.target.value as LevelContext["strength"] })
-            }
-          >
-            <option value="stable">Estável</option>
-            <option value="weak">Perdendo muito</option>
-          </select>
-        </label>
+      <div className="level-guide-controls">
+        <LevelRail levels={[2,3,4,5,6,7,8,9,10]} value={context.level} target={strategy.targetLevel}
+          onChange={level=>update({level})} trackClass="level-selector" label="Nível da partida"/>
+        <div className="level-context">
+          <label>
+            <Coins size={13} /> Ouro{" "}
+            <input
+              aria-label="Ouro disponível"
+              type="number"
+              min="0"
+              max="999"
+              value={context.gold}
+              onChange={(e) => update({ gold: Number(e.target.value) })}
+            />
+          </label>
+          <label>
+            <Heart size={13} /> Vida{" "}
+            <input
+              aria-label="Vida atual"
+              type="number"
+              min="1"
+              max="200"
+              value={context.hp}
+              onChange={(e) => update({ hp: Number(e.target.value) })}
+            />
+          </label>
+          <label>
+            Tabuleiro{" "}
+            <select
+              aria-label="Força do tabuleiro"
+              value={context.strength}
+              onChange={(e) =>
+                update({ strength: e.target.value as LevelContext["strength"] })
+              }
+            >
+              <option value="stable">Estável</option>
+              <option value="weak">Perdendo muito</option>
+            </select>
+          </label>
+        </div>
       </div>
       <div className="level-layout">
         <div className="level-team-section">
@@ -143,7 +148,7 @@ export function LevelGuide({
             </span>
           </div>
           <div className="guide-board level-board">
-            <BoardPanel comp={preview} />
+            <BoardPanel comp={preview} levelView={context.level} levelRoute={levelRoute} />
           </div>
           <LevelUnits
             ids={team.ids}
@@ -256,12 +261,18 @@ export function LevelGuide({
                 <span>Mantenha o núcleo atual.</span>
               )}
             </div>
-            {!!plan.leaving.length && (
+            {!!bench.length && (
+              <div className="transition-group">
+                <strong>Guarde no banco</strong>
+                <LevelUnits ids={bench} compact />
+              </div>
+            )}
+            {!!departures.length && (
               <div className="transition-group leaving">
                 <strong>Saem quando a troca estiver pronta</strong>
                 <LevelUnits
-                  ids={plan.leaving}
-                  temporary={plan.leaving.filter(
+                  ids={departures}
+                  temporary={departures.filter(
                     (id) => !strategy.ids.includes(id),
                   )}
                   compact
@@ -273,7 +284,7 @@ export function LevelGuide({
                 <Check size={13} /> Mantenha as unidades do nível anterior.
               </p>
             )}
-            {!!plan.leaving.length && (
+            {!!departures.length && (
               <p className="retain-note">
                 Compre o substituto antes de vender o portador dos itens.
                 Compare estrelas e sinergias antes de confirmar a troca.

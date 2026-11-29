@@ -1,13 +1,21 @@
+import { LibraryFilter } from "./LibraryFilter";
+import { Set19Frame } from "./Set19Frame";
+import { bindPersonalComps, isPersonalComp } from "./personal-comps.mjs";
+import { usePersonalComps } from "./usePersonalComps";
 import { CompFace } from "./ZyonPieces";
+import { CompChampionPopupProvider, NativeOverlayTooltip } from "./CompChampionPopup";
 import {SettingsLayout} from './SettingsLayout';
-import { useEffect, useMemo, useRef, useState } from "react";
+import { GraphicsSettings } from "./GraphicsSettings";
+import { applyGraphicsPreferences, normalizeGraphicsMode, reducedVisualMotion, type GraphicsMode } from "./graphics-preferences";
+import { AbsolTopBar, EyebrowLoader, GlitchRevealText } from "./AbsolMotion";
+import { TacticalPixelBg } from "./TacticalPixelBg";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { version as appVersion } from "../package.json";
 import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronDown,
   CircleHelp,
   Crosshair,
   ExternalLink,
@@ -41,6 +49,7 @@ import {
 import { migrateSaved } from "./preferences.mjs";
 import { mergePivot } from "./pivot-catalog.mjs";
 import { pivotSnapshot } from "./data";
+import { sourceLogos } from "./source-logos";
 import { PivotTiersContext, PivotAugmentContext } from "./PivotGuide";
 import {augmentCatalog} from './comp-augments.mjs';
 import { TierBadge, CompTierBadge } from "./CompTier";
@@ -49,8 +58,9 @@ import { matchShop, recognizeNames, mergeOverlaySnapshot, mergeShopUpdate, shopC
 import ScreenshotProof from "./ScreenshotProof";
 import { Planner, Database, PlanAside, PreparationAside, TraitStrip } from "./Workspace";
 import { moveUnit, boardPositions, personalizePlan } from "./planning.mjs";
-import { BoardPanel, UnitStrip, Items, equipmentFor, NativeItemTooltip } from "./TftPanels";
+import { BoardPanel, UnitStrip, Items, equipmentFor } from "./TftPanels";
 import { CompGuide, guideTabs, type GuideTab } from "./CompGuide";
+import { CompDetailsMotion } from "./CompDetailsMotion";
 
 import {
   DEFAULT_LEVEL_CONTEXT,
@@ -75,12 +85,15 @@ type Slot = string | null | { id: string | null; confidence: number };
 type Rect = { x: number; y: number; width: number; height: number };
 type Saved = {
   version: 2;
+  personalCompOwner?: string;
   dataRevision: string;
   comps: Comp[];
   active: string;
   pinned: string | null;
   selected: string[];
   opacity: number;
+  graphicsMode: GraphicsMode;
+  customCursor: boolean;
   rect: Rect;
   cardRect?: Rect | null;
   displayId: number | null;
@@ -99,6 +112,8 @@ const defaults: Saved = {
   pinned: initialComps[0].id,
   selected: initialComps[0].champions,
   opacity: 92,
+  graphicsMode: "quality",
+  customCursor: true,
   rect: { x: 0.2295, y: 0.858, width: 0.53, height: 0.139 },
   displayId: null,
   source: "demo",
@@ -190,7 +205,9 @@ function Overlay() {
     state?.guideComp && state?.pinned
       ? planForLevel(state.guideComp, byId, state.gameSession?.context)
       : null,[state?.guideComp,state?.pinned,state?.gameSession?.context]);
-  const ownWishes=useMemo(()=>state?ownShoppingWishes(state.guideComp,state.overlayPlans?.[state.pinned],state.gameSession,byId,state.shopTargets).filter(w=>w.goal>w.owned):[],[state?.pinned,state?.guideComp,state?.overlayPlans,state?.gameSession?.context,state?.shopTargets]);
+  const ownWishes=useMemo(()=>state
+    ? ownShoppingWishes(state.guideComp,state.overlayPlans?.[state.pinned],state.gameSession,byId,state.shopTargets)
+    : [],[state?.pinned,state?.guideComp,state?.overlayPlans,state?.gameSession?.context,state?.shopTargets]);
   if (!state) return null;
   const priority = livePlan?.search || [];
   const reserve = livePlan?.reserve || [];
@@ -229,6 +246,7 @@ function Overlay() {
           } as React.CSSProperties}
         >
           <Badge
+            key={`${slot.id ?? ''}:${kind}`}
             matched={slot.highlighted}
             priority={requestPriority}
             kind={kind}
@@ -251,20 +269,83 @@ export default function App() {
     return <ScreenshotProof />;
   if (new URLSearchParams(location.search).get("view") === "overlay")
     return <Overlay />;
-  if (new URLSearchParams(location.search).get("view") === "item-tooltip") return <NativeItemTooltip/>;
+  if (new URLSearchParams(location.search).get("view") === "item-tooltip") return <NativeOverlayTooltip/>;
   if (new URLSearchParams(location.search).get("view") === "launcher") return <GameGuide launcher/>;
   if (["guide","panel"].includes(new URLSearchParams(location.search).get("view")||""))
     return <GameGuide />;
   return <UpdateProvider><AccountGate><Workbench /></AccountGate></UpdateProvider>;
 }
+const LibraryCompSummary = memo(function LibraryCompSummary({
+  comp, expanded, pinned, lazyRoster, onToggle, onPin, onAugments, onDelete,
+}: {
+  comp: Comp;
+  expanded: boolean;
+  pinned: boolean;
+  lazyRoster: boolean;
+  onToggle: (id: string, open: boolean) => void;
+  onPin: (comp: Comp) => void;
+  onAugments: (id: string) => void;
+  onDelete?: (comp: Comp) => void;
+}) {
+  return (
+    <div className="comp-row-summary">
+      <CompFace comp={comp} expanded={expanded} pinned={pinned} lazyRoster={lazyRoster}
+        onOpen={() => onToggle(comp.id, !expanded)}
+        onPin={() => onPin(comp)}
+        onAugments={() => onAugments(comp.id)}
+        onDelete={onDelete ? () => onDelete(comp) : undefined}>
+        <div className="comp-row-decision"><CompPerformance comp={comp} /></div>
+      </CompFace>
+    </div>
+  );
+});
+
 function Workbench() {
   const social=useSocial();
   const [saved, setSaved] = useState<Saved>(loadSaved);
+  const quality = normalizeGraphicsMode(saved.graphicsMode);
+  const customCursor = saved.customCursor !== false;
+  useLayoutEffect(() => applyGraphicsPreferences(quality, customCursor), [quality, customCursor]);
   const [tab, setTab] = useState("comps");
+  const [seasonPreview, setSeasonPreview] = useState(false);
+  const [previewPinnedId, setPreviewPinnedId] = useState<string | null>(null);
+  const [previewVisited, setPreviewVisited] = useState(false);
+  function selectSeason(preview: boolean) {
+    if (preview) setPreviewVisited(true);
+    setSeasonPreview(preview);
+  }
+  const [editProfileOnOpen, setEditProfileOnOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [styleFilter, setStyleFilter] = useState("Todas");
   const [tierFilter, setTierFilter] = useState("Todas");
+  const [sourceFilter, setSourceFilter] = useState("Todas");
+  const sourceOptions = [{value:"Todas",label:"Todas as fontes"}, ...[...new Set(saved.comps.flatMap(comp => comp.source?.name || []))].map(name => ({value:name,label:name,icon:sourceLogos[name]}))];
+  const styleOptions = [
+    { value: "Todas", label: "Todos os estilos" },
+    ...[...new Set(saved.comps.map(comp => comp.style))].map(style => ({ value: style, label: style })),
+  ];
+  const tierOptions = [
+    { value: "Todas", label: "Todos os tiers" },
+    ...tierSections.filter(section => section.id !== "legacy" && saved.comps.some(comp => compTier(comp) === section.id))
+      .map(section => ({ value: section.id, label: section.title })),
+  ];
   const [libraryScope, setLibraryScope] = useState("all");
+  const libraryRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = libraryRef.current;
+    if (!list || quality !== "quality") return;
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        entry.target.parentElement?.toggleAttribute("data-border-visible", entry.isIntersecting);
+      }
+    });
+    list.querySelectorAll(".comp-row-summary").forEach(summary => observer.observe(summary));
+    return () => {
+      observer.disconnect();
+      list.querySelectorAll("[data-border-visible]").forEach(card => card.removeAttribute("data-border-visible"));
+    };
+  }, [quality, tab, saved.comps, saved.pinned, libraryScope, query, styleFilter, tierFilter, sourceFilter]);
+
   const [plannerFocus, setPlannerFocus] = useState<string>();
   const [slots, setSlots] = useState<Slot[]>([]);
   const [overlay, setOverlay] = useState(false);
@@ -286,10 +367,16 @@ function Workbench() {
   }, [saved.active, expanded, tierFilter, query, libraryScope, guideTab]);
   const [monitors, setMonitors] = useState<any[]>([]);
   const [hydrated, setHydrated] = useState(!window.zyon);
+  const [removeCandidate, setRemoveCandidate] = useState<Comp | null>(null);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (removeCandidate && !removeDialog.current?.open) removeDialog.current?.showModal();
+  }, [removeCandidate]);
   const [catalogStatus, setCatalogStatus] = useState<any>({
     snapshot: pivotSnapshot,
     error: null,
   });
+  const personal = usePersonalComps(social?.user?.id, hydrated, saved, setSaved, catalogStatus.snapshot.comps);
   const [catalogBusy, setCatalogBusy] = useState(false);
   const catalogAugments=useMemo(()=>augmentCatalog(catalogStatus.snapshot),[catalogStatus.snapshot]);
   function applyCatalog(result: any) {
@@ -351,7 +438,7 @@ function Workbench() {
   );
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeBase =
-    saved.comps.find((c) => c.id === saved.active) || saved.comps[0];
+    saved.comps.find((c) => c.id === saved.active) || saved.comps[0] || initialComps[0];
   const pinnedBase = saved.comps.find((c) => c.id === saved.pinned);
   const active=effectiveComp(activeBase,saved.overlayPlans?.[activeBase.id],byId) as Comp;
   const pinned=effectiveComp(pinnedBase,pinnedBase?saved.overlayPlans?.[pinnedBase.id]:null,byId) as Comp|undefined;
@@ -362,36 +449,69 @@ function Workbench() {
     saved.pinned ? saved.selected : [],
   );
   const hits = matches.filter((s: any) => s.highlighted).length;
-  const update = (value: Partial<Saved>) =>
-    setSaved((prev) => ({ ...prev, ...value }));
+  const update = useCallback((value: Partial<Saved>) =>
+    setSaved((prev) => ({ ...prev, ...value })), []);
+  const toggleCompDetails = useCallback((id: string, open: boolean) => {
+    setExpanded(open);
+    if (!open) return;
+    setSaved(previous => previous.active === id ? previous : { ...previous, active: id });
+    setEditor(false);
+    setGuideTab("overview");
+  }, []);
+  const openCompAugments = useCallback((id: string) => {
+    update({ active: id });
+    setExpanded(true);
+    setEditor(false);
+    setGuideTab("augments");
+  }, [update]);
   useEffect(()=>window.zyon?.onPlan(({compId,edit})=>setSaved(prev=>{
     const overlayPlans={...prev.overlayPlans};if(edit)overlayPlans[compId]=edit;else delete overlayPlans[compId];
     return {...prev,overlayPlans,selected:prev.pinned===compId?(edit?.champions||prev.comps.find(c=>c.id===compId)?.champions||[]):prev.selected};
   })),[]);
   useEffect(()=>window.zyon?.onSocialOpen(()=>setTab('duo')),[]);
-  function notify(message: string) {
+  const notify = useCallback((message: string) => {
     setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 3500);
+  }, []);
+  async function saveGraphics(patch: Partial<Pick<Saved, "graphicsMode" | "customCursor">>) {
+    if (!window.zyon?.saveGraphics) {
+      update(patch);
+      return;
+    }
+    try {
+      const confirmed = await window.zyon.saveGraphics(patch);
+      if (confirmed) {
+        update(confirmed);
+        return;
+      }
+    } catch { /* Report failure and retain the last saved settings. */ }
+    notify("Não foi possível salvar as preferências gráficas.");
   }
   useEffect(() => {
     if (!window.zyon) return;
     window.zyon.getState().then((data) => {
       setCompSelectionRevision(data.compSelectionRevision||0);
+      setPreviewPinnedId(data.set19Pinned || null);
       if (data?.saved)
         setSaved({
           ...migrateSaved(data.saved, defaults, champions, dataset.revision),
+          ...data.graphicsPreferences,
           source: data.readerActive ? "ocr" : "demo",
         });
+      else if (data?.graphicsPreferences)
+        setSaved(previous => ({ ...previous, ...data.graphicsPreferences }));
       setOverlay(Boolean(data?.overlayArmed ?? data?.overlayVisible));
       setReader(Boolean(data?.readerActive));
       setHydrated(true);
     });
     window.zyon.displays().then(setMonitors);
-    return window.zyon.onOverlay(setOverlay);
+    const stopOverlay = window.zyon.onOverlay(setOverlay);
+    const stopPin = window.zyon.onState?.(state => setPreviewPinnedId(state.set19Pinned || null));
+    return () => { stopOverlay?.(); stopPin?.(); };
   }, []);
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !personal.ready) return;
     try {
       localStorage.setItem("zyon:v1", JSON.stringify(saved));
     } catch {
@@ -418,7 +538,7 @@ function Workbench() {
       source: saved.source,
       compact: saved.compact,
     });
-  }, [saved, hydrated, catalogStatus,compSelectionRevision]);
+  }, [saved, hydrated, personal.ready, catalogStatus,compSelectionRevision]);
   useEffect(
     () =>
       window.zyon?.onDetection((data) => {
@@ -489,7 +609,24 @@ function Workbench() {
       setStatus("Leitura pausada");
     }
   }
-  function pin(target: Comp = active) {
+  const pin = useCallback(async (target: Comp) => {
+    try {
+      const native = await window.zyon?.getState();
+      if (native?.set19Pinned) {
+        const result = await window.zyon?.set19Pin?.(null);
+        if (result?.pinned !== null) {
+          notify(result?.error || "Não foi possível remover o guia PBE do overlay.");
+          return;
+        }
+        const resolved = effectiveComp(target, saved.overlayPlans?.[target.id], byId) as Comp;
+        update({ pinned: target.id, selected: resolved.champions });
+        notify(`${target.name} fixada no overlay.`);
+        return;
+      }
+    } catch {
+      notify("Não foi possível atualizar o overlay.");
+      return;
+    }
     if (saved.pinned === target.id) {
       update({ pinned: null });
       notify("Comp desafixada. Os destaques da loja foram limpos.");
@@ -502,7 +639,7 @@ function Workbench() {
       update({ pinned: target.id, selected: resolved.champions });
       notify(`${target.name} fixada no overlay.`);
     }
-  }
+  }, [saved.pinned, saved.overlayPlans, update, notify]);
   function toggleChampion(id: string) {
     const current = selected.includes(id)
       ? selected.filter((x) => x !== id)
@@ -526,7 +663,7 @@ function Workbench() {
     }));
   }
   function createComp() {
-    const id = `comp-${Date.now()}`;
+    const id = `comp-${crypto.randomUUID()}`;
     setSaved((prev) => ({
       ...prev,
       active: id,
@@ -553,6 +690,15 @@ function Workbench() {
     setStyleFilter("Todas");
     setQuery("");
     setTab("planner");
+  }
+  function removePersonalComp() {
+    if (!removeCandidate) return;
+    const { id } = removeCandidate;
+    setSaved(prev => bindPersonalComps(prev, prev.personalCompOwner,
+      prev.comps.filter(comp => isPersonalComp(comp) && comp.id !== id), catalogStatus.snapshot.comps) as Saved);
+    if (saved.active === id) { setEditor(false); setExpanded(false); }
+    removeDialog.current?.close();
+    notify("Composição excluída.");
   }
   function editPlan(next: Comp) {
     next = personalizePlan(next) as Comp;
@@ -598,13 +744,14 @@ function Workbench() {
       `${c.name} ${c.champions.map((id) => byId[id]?.name).join(" ")}`
         .toLowerCase()
         .includes(query.toLowerCase()) &&
-      (styleFilter === "Todas" || c.style === styleFilter) &&
+      (libraryScope === "personal" || styleFilter === "Todas" || c.style === styleFilter) &&
+      (libraryScope === "personal" || sourceFilter === "Todas" || c.source?.name === sourceFilter) &&
       (libraryScope === "all" ||
-        (libraryScope === "personal" ? !c.source : c.id === saved.pinned)),
+        (libraryScope === "personal" ? isPersonalComp(c) : c.id === saved.pinned)),
   );
   const sections = buildCompSections(matching, {
     activeId: saved.active,
-    filter: tierFilter,
+    filter: libraryScope === "personal" ? "Todas" : tierFilter,
     set: dataset.set,
     patch: dataset.patch,
   });
@@ -612,115 +759,78 @@ function Workbench() {
   function exploreComp(comp: Comp, section: GuideTab = "overview") {
     followBuild.current=true;
     update({active:comp.id});setTab("comps");setLibraryScope("all");
-    setQuery("");setStyleFilter("Todas");setTierFilter("Todas");
+    setQuery("");setStyleFilter("Todas");setTierFilter("Todas");setSourceFilter("Todas");
     setGuideTab(section);setEditor(false);setExpanded(true);
-    requestAnimationFrame(()=>document.querySelector(`.comp-row[data-comp-id="${comp.id}"]`)?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"}));
+    requestAnimationFrame(()=>document.querySelector(`.comp-row[data-comp-id="${comp.id}"]`)?.scrollIntoView({block:"start",behavior:reducedVisualMotion()?"auto":"smooth"}));
   }
-  const planAsideProps={comp:pinned?{...pinned,champions:saved.selected}:undefined,owned:pinned?saved.checklists?.[pinned.id]||[]:[],onOwnedChange:(owned:string[])=>{if(pinned)setSaved(prev=>({...prev,checklists:{...prev.checklists,[pinned.id]:owned}}))},overlay,reader,hits,onPlanner:()=>{if(pinned)update({active:pinned.id});setTab('planner')},onOverlay:toggleOverlay,onUnpin:()=>update({pinned:null}),onSettings:()=>setTab('overlay'),onGuide:(section:GuideTab)=>{if(pinned)exploreComp(pinned,section)}};
+  const displayedPin = previewPinnedId ? null : saved.pinned;
+  const planAsideProps={comp:pinned && displayedPin?{...pinned,champions:saved.selected}:undefined,owned:pinned?saved.checklists?.[pinned.id]||[]:[],onOwnedChange:(owned:string[])=>{if(pinned)setSaved(prev=>({...prev,checklists:{...prev.checklists,[pinned.id]:owned}}))},overlay,reader,hits,onPlanner:()=>{if(pinned)update({active:pinned.id});setTab('planner')},onOverlay:toggleOverlay,onUnpin:()=>update({pinned:null}),onSettings:()=>setTab('overlay'),onGuide:(section:GuideTab)=>{if(pinned)exploreComp(pinned,section)}};
+  const duoConnected = Boolean(social?.session && social?.partner);
+  if (!personal.ready) return <main className="app-shell" role="status">Carregando suas comps…</main>;
+  const personalStatus = {
+    loading: "Conectando à sua conta…",
+    pending: "Sincronizando com sua conta…",
+    synced: "Sincronizadas com sua conta",
+    offline: "Salvas neste PC · aguardando conexão",
+    conflict: "Uma alteração de outro dispositivo foi recebida",
+  }[personal.status];
   return (
     <PivotTiersContext.Provider value={catalogStatus.snapshot.tiers}>
     <PivotAugmentContext.Provider value={catalogAugments}>
-      <div className="app-shell workspace-v4 zyon-reimagined">
-        <aside className="sidebar" aria-label="Menu lateral">
-          <div className="brand" title="Zyon TFT">
-            <BrandMark />
-            <div>
-              Zyon TFT<span>Teamfight Tactics</span>
+      <CompChampionPopupProvider comps={saved.comps} statistics={catalogStatus.snapshot.championStatistics}
+        scope={tab === "comps" && !editor ? `${active.id}:${guideTab}:${expanded}:${libraryScope}:${query}:${styleFilter}:${tierFilter}` : null}>
+      <div className="app-shell workspace-v4 zyon-reimagined zyon-absol-shell">
+        <dialog ref={removeDialog} className="zy-personal-delete-dialog" aria-labelledby="zy-personal-delete-title" onClose={() => setRemoveCandidate(null)}>
+          {removeCandidate && <>
+            <h2 id="zy-personal-delete-title">Excluir composição?</h2>
+            <p><strong>{removeCandidate.name}</strong> será removida de Minhas comps{personal.enabled ? " em todos os dispositivos da sua conta" : ""}.</p>
+            <div className="zy-personal-delete-actions">
+              <button type="button" autoFocus onClick={() => removeDialog.current?.close()}>Cancelar</button>
+              <button type="button" onClick={removePersonalComp}><Trash2 size={15} />Excluir comp</button>
             </div>
-          </div>
-          <div className="sidebar-set">
-            <img src={portrait("DA_Lux18_Base")} alt="" />
-            <div>
-              <strong>Enchanted Wilds</strong>
-              <span>
-                Set 18 <i /> Patch 18.6
-              </span>
-            </div>
-          </div>
-          <nav aria-label="Navegação principal">
-
-            {[
-              ["comps", "Composições", Layers3],
-              ["planner", "Planejador", LayoutGrid],
-              ["champions", "Banco de dados", Swords],
-              ["duo", "Duplas Dinâmicas", Users],
-            ].map(([id, name, Icon]) => {
-              const NavIcon = Icon as typeof Layers3;
-              return (
-                <button
-                  key={id as string}
-                  className={tab === id ? "nav-active" : ""}
-                  onClick={() => setTab(id as string)}
-                  title={name as string}
-                  aria-label={name as string}
-                  aria-description={id==='duo'&&social?.notices?.length?`${social.notices.length} pedidos pendentes`:undefined}
-                >
-                  <NavIcon size={19} />
-                  <span>{({comps:"Composições",planner:"Planejador",champions:"Dados",duo:"Dupla"} as Record<string,string>)[id as string]}</span>
-                  {id==='duo'&&!!social?.notices?.length&&<b className="social-unread-count" aria-label={`${social.notices.length} pedidos pendentes`}>{social.notices.length}</b>}
-                  {tab === id && (
-                    <ChevronDown className="nav-current" size={12} />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-          <SidebarComp comp={pinned} onTeam={()=>{if(pinned)exploreComp(pinned,"units");}}
-            onRoute={()=>{if(pinned)exploreComp(pinned,"progression");}} onOverlay={()=>setTab("overlay")} onOpen={section=>{if(pinned)exploreComp(pinned,section)}} onPreparation={()=>setTab('preparation')}/>
-          <div className="sidebar-bottom">
-            <button onClick={()=>setTab('sources')} aria-label="Fontes e dados" title="Fontes e dados"><ShieldCheck size={18}/><span>Fontes e dados</span></button>
-            <button onClick={() => setTab("help")} title="Como funciona">
-              <CircleHelp size={18} />
-              <span>Como funciona</span>
-            </button>
-            <button aria-label="Preferências" className={tab === "overlay" ? "nav-active" : ""} aria-current={tab === "overlay" ? "page" : undefined} onClick={() => setTab("overlay")} title="Preferências">
-              <Settings2 size={18} />
-              <span>Preferências</span>
-              <UpdateIndicator/>
-            </button>
-            <button className="sidebar-profile" onClick={()=>setTab('account')} aria-label="Abrir meu perfil" title={`${social?.profile?.display_name||'Minha conta'} · Abrir perfil`}>
-              <div className="profile-avatar">{social?.profile?.display_name?.slice(0,1)||'Z'}</div>
-              <div>
-                <strong>{social?.profile?.display_name||'Minha conta'}</strong>
-                <span>@{social?.profile?.handle||'…'}</span>
-              </div>
-              <Settings2 size={14}/>
-            </button>
-          </div>
-        </aside>
+          </>}
+        </dialog>
+        {quality === "quality" ? <TacticalPixelBg /> : quality === "balanced" && <div className="zy-pixel-bg zy-static-grid" aria-hidden="true" />}
         <div className="main-shell">
           <img className="zy-shell-art" src={splash(active.carry)} alt="" draggable={false} fetchPriority="high"/>
-          <header className="topbar">
-            <div className="app-wordmark">
-              ZYON <span>TFT</span>
-            </div>
-            <div className="topbar-divider" />
-            <span className="topbar-section">
-              TFT <ChevronDown size={12} /> {pageTitle[tab]}
-            </span>
-            <span className="data-label">
-              <span className="tiny-dot" />
-              Set {dataset.set} · Patch {dataset.patch}
-            </span>
-            <div className="window-actions">
-              <span>{appVersion}</span>
-              <button
-                aria-label="Minimizar"
-                onClick={() => window.zyon?.minimize()}
-              >
-                <Minus size={17} />
-              </button>
-              <button aria-label="Fechar" onClick={() => window.zyon?.close()}>
-                <X size={17} />
-              </button>
-            </div>
-          </header>
+          <AbsolTopBar
+            tab={seasonPreview ? "set19" : tab}
+            onSelectTab={id=>{setSeasonPreview(false);setEditProfileOnOpen(false);setTab(id);}}
+            seasonPreview={seasonPreview}
+            onSeasonPreview={selectSeason}
+            pageTitle={seasonPreview ? "Prismatic Tour" : pageTitle[tab]}
+            setLabel={String(dataset.set)}
+            patchLabel={String(catalogStatus.snapshot.edition.patch)}
+            duoPartner={social?.partner?.display_name || null}
+            duoConnected={duoConnected}
+            duoNotices={social?.notices?.length || 0}
+            overlayOn={overlay}
+            onToggleOverlay={toggleOverlay}
+            appVersion={appVersion}
+            profileName={social?.profile?.display_name || null}
+            onMinimize={() => window.zyon?.minimize()}
+            onClose={() => window.zyon?.close()}
+          />
+          {previewVisited && <Set19Frame visible={seasonPreview} graphicsMode={quality} customCursor={customCursor} />}
+          <div className="zy-season-live" hidden={seasonPreview}>
           <div className="workspace-heading">
             <div>
-              <h1>{pageTitle[tab]}</h1>
+              <EyebrowLoader
+                label={
+                  tab === "comps"
+                    ? `SET ${dataset.set} · PATCH ${catalogStatus.snapshot.edition.patch}`
+                    : tab === "duo"
+                      ? duoConnected
+                        ? `DUPLA CONECTADA · ${social?.partner?.display_name?.toUpperCase() || "PARCEIRO"}`
+                        : "MODO DUPLA"
+                      : `ZYON TFT · ${pageTitle[tab].toUpperCase()}`
+                }
+                accent={tab === "duo" || duoConnected ? "lime" : "crimson"}
+              />
+              <GlitchRevealText text={pageTitle[tab]} triggerKey={tab} as="h1" />
               <p>
                 {tab === "comps"
-                  ? "Encontre sua comp. Entenda o plano. Entre no jogo."
+                  ? "Encontre sua comp. Sincronize com sua dupla. Entre no jogo."
                   : tab === "planner"
                     ? "Posicione, equipe e construa o seu próximo tabuleiro."
                     : tab === "champions"
@@ -732,20 +842,21 @@ function Workbench() {
                         : "Do plano fixado ao destaque na loja."}
               </p>
             </div>
-            <div className="workspace-actions">
-              <button className="new-comp" onClick={createComp}>
-                <Plus size={15} />
-                Nova comp
-              </button>
-              <button
-                className={`overlay-toggle ${overlay ? "is-on" : ""}`}
-                onClick={toggleOverlay}
-              >
-                <Monitor size={16} />
-                {overlay ? "Overlay pronto" : "Ativar overlay"}
-                <span className={overlay ? "live-dot" : "idle-dot"} />
-              </button>
-            </div>
+            {pinned && displayedPin && (
+              <div className="zy-active-plan-chip">
+                <img src={portrait(pinned.carry)} alt="" />
+                <div>
+                  <small>PLANO NO OVERLAY</small>
+                  <strong>{pinned.name}</strong>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => exploreComp(pinned, "overview")}
+                >
+                  Ver guia
+                </button>
+              </div>
+            )}
           </div>
           <div className={`workspace-content ${tab==='planner'?'planner-content':''} ${tab==='comps'?'has-context':''}`}>
             {tab === "comps" ? (
@@ -756,26 +867,17 @@ function Workbench() {
                   tabIndex={0}
                 >
 
-                  <div className="library-tabs">
-                    <button
-                      className={libraryScope === "all" ? "active" : ""}
-                      onClick={() => setLibraryScope("all")}
-                    >
-                      Todas as comps<span>{saved.comps.length}</span>
-                    </button>
-                    <button
-                      className={libraryScope === "personal" ? "active" : ""}
-                      onClick={() => setLibraryScope("personal")}
-                    >
-                      Minhas comps
-                    </button>
-                    <button
-                      className={libraryScope === "pinned" ? "active" : ""}
-                      onClick={() => setLibraryScope("pinned")}
-                    >
-                      Fixadas
-                      <BrandMark />
-                    </button>
+                  <div className="library-scope-bar">
+                    <div className="library-scopes" role="group" aria-label="Composi��es exibidas">
+                      {([["all", "Todas as comps"], ["personal", "Minhas comps"], ["pinned", "Fixadas"]] as const).map(([scope, label]) => (
+                        <button type="button" key={scope} aria-pressed={libraryScope === scope} onClick={() => setLibraryScope(scope)}>
+                          {label}
+                          {scope === "all" && <span className="library-count">{saved.comps.length}</span>}
+                          {scope === "pinned" && <BrandMark />}
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" className="library-create" onClick={createComp}><Plus size={16} />Nova comp</button>
                   </div>
                   <div className="feed-toolbar">
                     <label className="search-field">
@@ -787,34 +889,8 @@ function Workbench() {
                         aria-label="Buscar comp ou campeão"
                       />
                     </label>
-                    <select
-                      aria-label="Filtrar por estilo"
-                      value={styleFilter}
-                      onChange={(e) => setStyleFilter(e.target.value)}
-                    >
-                      <option value="Todas">Todos os estilos</option>
-                      {[...new Set(saved.comps.map((c) => c.style))].map(
-                        (style) => (
-                          <option key={style}>{style}</option>
-                        ),
-                      )}
-                    </select>
-                    <select
-                      aria-label="Filtrar por tier"
-                      value={tierFilter}
-                      onChange={(e) => setTierFilter(e.target.value)}
-                    >
-                      <option value="Todas">Todos os tiers</option>
-                      {tierSections
-                        .filter((s) =>
-                          saved.comps.some((c) => compTier(c) === s.id),
-                        )
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.title}
-                          </option>
-                        ))}
-                    </select>
+                    <LibraryFilter label="Filtrar por estilo" value={styleFilter} options={styleOptions} onChange={setStyleFilter} />
+                    <LibraryFilter label="Filtrar por tier" value={tierFilter} options={tierOptions} onChange={setTierFilter} />
                     <button
                       className="icon-button library-options-trigger"
                       aria-label="Opções da biblioteca"
@@ -825,9 +901,19 @@ function Workbench() {
                     </button>
                     <div id="zy-library-options" popover="auto" className="zy-library-options">
                       <h3>Filtros da biblioteca</h3>
-                      <label>Estilo de jogo<select aria-label="Estilo de jogo" value={styleFilter} onChange={event=>setStyleFilter(event.target.value)}><option value="Todas">Todos os estilos</option>{[...new Set(saved.comps.map(comp=>comp.style))].map(style=><option key={style}>{style}</option>)}</select></label>
-                      <label>Classificação<select aria-label="Classificação" value={tierFilter} onChange={event=>setTierFilter(event.target.value)}><option value="Todas">Todos os tiers</option>{tierSections.filter(section=>saved.comps.some(comp=>compTier(comp)===section.id)).map(section=><option key={section.id} value={section.id}>{section.title}</option>)}</select></label>
-                      <button onClick={()=>{setQuery('');setStyleFilter('Todas');setTierFilter('Todas');document.getElementById('zy-library-options')?.hidePopover();}}><RotateCw size={14}/>Limpar busca e filtros</button>
+                      <div className="library-option-field">
+                        <span>Estilo de jogo</span>
+                        <LibraryFilter label="Estilo de jogo" value={styleFilter} options={styleOptions} onChange={setStyleFilter} />
+                      </div>
+                      <div className="library-option-field">
+                        <span>Classificação</span>
+                        <LibraryFilter label="Classificação" value={tierFilter} options={tierOptions} onChange={setTierFilter} />
+                      </div>
+                      <div className="library-option-field">
+                        <span>Fonte</span>
+                        <LibraryFilter label="Fonte da composição" value={sourceFilter} options={sourceOptions} onChange={setSourceFilter} />
+                      </div>
+                      <button onClick={()=>{setQuery('');setStyleFilter('Todas');setTierFilter('Todas');setSourceFilter('Todas');document.getElementById('zy-library-options')?.hidePopover();}}><RotateCw size={14}/>Limpar busca e filtros</button>
                     </div>
                   </div>
                   <div className="feed-caption">
@@ -835,10 +921,13 @@ function Workbench() {
                       {visible.length} composições ·{" "}
                       {sections.reduce((n, s) => n + s.builds, 0)} builds
                     </span>
-                    <span>Tiers PivotTFT · Patch {dataset.patch}</span>
+                    {libraryScope === "personal" && personal.enabled
+                      ? <span role="status">{personalStatus}</span>
+                      : <span>{sourceFilter === "Todas" ? "Tiers de cada fonte" : sourceFilter}</span>}
                   </div>
 
-                  <div className="comp-list">
+                  <div className="comp-list" ref={libraryRef}>
+                    <span key={libraryScope} className="zy-library-scope-sweep" aria-hidden="true" />
                     {sections.map((section) => (
                       <section
                         className="tier-section"
@@ -854,7 +943,7 @@ function Workbench() {
                             </h2>
                             <p>{section.description}</p>
                           </div>
-                          <span>
+                          <span className="zy-tier-count">
                             {section.comps.length} comps
                             {section.builds !== section.comps.length
                               ? ` / ${section.builds} builds`
@@ -864,24 +953,17 @@ function Workbench() {
                         <div className="tier-section-cards">
                           {section.comps.map((c: Comp) => (
                             <article
-                              className={`comp-row ${c.id === active.id ? "row-selected" : ""} ${c.id === saved.pinned ? "row-pinned" : ""} ${c.id === active.id && expanded ? "row-expanded" : ""}`}
+                              className={`comp-row ${c.id === active.id ? "row-selected" : ""} ${c.id === displayedPin ? "row-pinned" : ""} ${c.id === active.id && expanded ? "row-expanded" : ""}`}
                               key={c.id}
                               data-comp-id={c.id}
                               data-tier={compTier(c)}
-                              data-pinned={c.id === saved.pinned || undefined}
+                              data-pinned={c.id === displayedPin || undefined}
                             >
-                              <div className="comp-row-summary">
-                                <CompFace comp={c} expanded={c.id === active.id && expanded} pinned={saved.pinned === c.id}
-                                  onOpen={() => { update({active:c.id}); setExpanded(c.id === active.id ? !expanded : true); setEditor(false); setGuideTab('overview'); }}
-                                  onPin={() => pin(c)}
-                                  onAugments={() => { update({active:c.id}); setExpanded(true); setEditor(false); setGuideTab('augments'); }}>
-                                <div className="comp-row-decision">
-                                <CompPerformance comp={c}/>
-                                </div>
-                                </CompFace>
-                              </div>
-                              {c.id === active.id && expanded && (
-                                <div className="comp-expanded">
+                              <LibraryCompSummary comp={c} expanded={c.id === active.id && expanded} pinned={displayedPin === c.id}
+                                lazyRoster={quality !== "quality"} onToggle={toggleCompDetails} onPin={pin} onAugments={openCompAugments}
+                                onDelete={libraryScope === "personal" ? setRemoveCandidate : undefined} />
+                              <CompDetailsMotion instant={quality === "performance"}>
+                                {c.id === active.id && expanded ? <>
                                   <div className="detail-toolbar">
                                   <div
                                     className="detail-tabs"
@@ -918,8 +1000,8 @@ function Workbench() {
                                       Editar comp
                                     </button>
                                   </div>
-                                  <button className="detail-pin" aria-pressed={saved.pinned===c.id} onClick={()=>pin(c)}>
-                                    <BrandMark/>{saved.pinned===c.id?'Remover do overlay':'Escolher para o overlay'}
+                                  <button className="detail-pin zy-chamfer-control" aria-pressed={displayedPin===c.id} onClick={()=>pin(c)}>
+                                    <BrandMark/><span>{displayedPin===c.id?'Remover do overlay':'Escolher para o overlay'}</span>
                                   </button>
                                   <button
                                     className="detail-planner"
@@ -959,26 +1041,8 @@ function Workbench() {
                                           />
                                         ))}
                                       </div>
-                                      {saved.comps.length > 1 && (
-                                        <button
-                                          className="delete-comp"
-                                          onClick={() => {
-                                            setSaved((prev) => ({
-                                              ...prev,
-                                              comps: prev.comps.filter(
-                                                (c) => c.id !== active.id,
-                                              ),
-                                              active: prev.comps.find(
-                                                (c) => c.id !== active.id,
-                                              )!.id,
-                                              pinned:
-                                                prev.pinned === active.id
-                                                  ? null
-                                                  : prev.pinned,
-                                            }));
-                                            setEditor(false);
-                                          }}
-                                        >
+                                      {isPersonalComp(activeBase) && (
+                                        <button className="delete-comp" type="button" onClick={() => setRemoveCandidate(activeBase)}>
                                           <Trash2 size={14} />
                                           Excluir composição
                                         </button>
@@ -1022,8 +1086,8 @@ function Workbench() {
                                       }
                                     />
                                   )}
-                                </div>
-                              )}
+                                </> : null}
+                              </CompDetailsMotion>
                             </article>
                           ))}
                         </div>
@@ -1032,8 +1096,10 @@ function Workbench() {
                     {!visible.length && (
                       <div className="empty-library">
                         <Search size={24} />
-                        <p>Nenhuma comp encontrada.</p>
-                        <button
+                        <p>{libraryScope === "personal" && !query ? "Suas comps salvas vão aparecer aqui." : "Nenhuma comp encontrada."}</p>
+                        {libraryScope === "personal" && !query ? (
+                          <button type="button" onClick={createComp}><Plus size={15} />Nova comp</button>
+                        ) : <button
                           onClick={() => {
                             setQuery("");
                             setStyleFilter("Todas");
@@ -1041,25 +1107,25 @@ function Workbench() {
                           }}
                         >
                           Limpar filtros
-                        </button>
+                        </button>}
                       </div>
                     )}
                   </div>
                   <p className="demo-disclosure">
                     <CircleHelp size={12} />
                     Set {dataset.set} · Comps Mobalytics conferidas em{" "}
-                    {dataset.checkedAt}. Builds PivotTFT sincronizadas.
+                    {dataset.checkedAt}. Consulte a fonte e o patch de cada build.
                   </p>
                 </section>
               </div>
-            ) : tab==='sources' ? <SourcesPanel status={catalogStatus} busy={catalogBusy} onRefresh={()=>refreshCatalog(true)}/> : tab==='preparation' ? <PreparationAside {...planAsideProps}/> : tab==='account' ? <AccountProfile onDuo={()=>setTab('duo')}/> : tab==='duo' ? <main className="social-page"><SocialPanel comp={pinned} planEdit={saved.overlayPlans?.[saved.pinned||'']}/></main> : tab === "planner" ? (
+            ) : tab==='sources' ? <SourcesPanel status={catalogStatus} busy={catalogBusy} onRefresh={()=>refreshCatalog(true)}/> : tab==='preparation' ? <PreparationAside {...planAsideProps}/> : tab==='account' ? <AccountProfile editOnOpen={editProfileOnOpen} onDuo={()=>setTab('duo')}/> : tab==='duo' ? <main className="social-page"><SocialPanel comp={pinned} planEdit={saved.overlayPlans?.[saved.pinned||'']} onEditProfile={()=>{setEditProfileOnOpen(true);setTab('account');}}/></main> : tab === "planner" ? (
               <Planner
                 key={`${active.id}:${plannerFocus || ""}`}
                 focusId={plannerFocus}
                 itemGuides={catalogStatus.snapshot.comps}
                 comp={active}
                 onChange={editPlan}
-                onPin={pin}
+                onPin={() => pin(active)}
                 pinned={saved.pinned === active.id}
                 onNotify={notify}
               />
@@ -1068,13 +1134,16 @@ function Workbench() {
             ) : tab === "overlay" ? (
               <SettingsLayout>
                 <UpdatesSettings/>
-                <section>
-                  <h2>Janela do overlay</h2>
+                <section className="overlay-window-settings">
+                  <header className="settings-section-heading">
+                  <span className="settings-emblem"><Monitor size={23} aria-hidden="true" /></span>
+                  <div><h2>Janela do overlay</h2>
                   <p>
                     Abre automaticamente ao confirmar o ouro no TFT. Alt+Tab
                     oculta o painel e os badges; voltar ao jogo retoma a
                     partida. Use o TFT em modo sem bordas.
-                  </p>
+                  </p></div>
+                  </header>
                   <label className="setting-row">
                     <span>
                       Opacidade
@@ -1128,15 +1197,20 @@ function Workbench() {
                   </div>
                 </section>
                 <section className="shop-reader-settings">
-                  <h2>Leitura da loja</h2>
+                  <header className="settings-section-heading">
+                  <span className="settings-emblem"><Crosshair size={23} aria-hidden="true" /></span>
+                  <div><h2>Leitura da loja</h2>
                   <p>
                     OCR local da loja, do nível e do ouro acima dos cards.
                     Compras confirmadas atualizam as cópias da partida no
                     overlay. Nenhuma imagem é enviada para servidores.
-                  </p>
-                  <div className="reader-status">
-                    <span className={reader ? "live-dot" : "idle-dot"} />
-                    {status}
+                  </p></div>
+                  </header>
+                  <div className="reader-status" data-reader-active={reader}>
+                    <span className="settings-reader-label" role="status">
+                      <span className={reader ? "live-dot" : "idle-dot"} />
+                      <span>{status}</span>
+                    </span>
                     <button
                       className={reader ? "secondary-button" : "primary-button"}
                       onClick={toggleReader}
@@ -1149,11 +1223,14 @@ function Workbench() {
                     <CircleHelp size={16} />
                     <p>
                       Depois de salvar, volte ao TFT para conferir a leitura e
-                      as molduras. Se um nome não for reconhecido com segurança,
+                      os avisos na loja. Se um nome não for reconhecido com segurança,
                       o aviso desse campeão fica oculto.
                     </p>
                   </div>
                 </section>
+                <GraphicsSettings mode={quality} customCursor={customCursor}
+                  onMode={graphicsMode => void saveGraphics({ graphicsMode })}
+                  onCursor={customCursor => void saveGraphics({ customCursor })} />
               </SettingsLayout>
             ) : (
               <main className="help-panel">
@@ -1203,6 +1280,7 @@ function Workbench() {
             )}
             {tab==='comps'&&<PlanAside {...planAsideProps}/>}
           </div>
+          </div>
           <footer className="statusbar">
             <span>
               <span className="tiny-dot" />
@@ -1223,6 +1301,7 @@ function Workbench() {
           </div>
         )}
       </div>
+      </CompChampionPopupProvider>
     </PivotAugmentContext.Provider>
     </PivotTiersContext.Provider>
   );

@@ -1,3 +1,4 @@
+import type { PreviewData } from "./set19-types";
 import catalog from "./generated/catalog.json";
 import guides from "./generated/comps.json";
 import workspace from "./generated/workspace.json";
@@ -26,6 +27,11 @@ export type Comp = {
     difficulty: string;
     finalLevel: number;
     levels: PivotLevel[];
+    goldSpend?: {
+      levels: {level:number;rolling:number}[];
+      rounds: {round:string;rolling?:number;xp?:number}[];
+      averageRolls?: {level:number;rolling:number}[];
+    };
     openers: string[];
     itemOrder: string[];
     opening?: {
@@ -67,11 +73,13 @@ export type Comp = {
     set: number;
   };
 };
-export type Performance = {games:number;average:number;top4:number;winRate:number;pickRate?:number};
-export type PivotStatistics = {set:number;patch:string;ranks:string;region:string;made:number;since?:number;until?:number;performance:Performance|null;itemBuilds:(Performance & {championId:string;items:string[]})[]};
+export type Performance = {games:number;average:number;top4?:number;winRate?:number;pickRate?:number};
+export type PivotStatistics = {set:number;patch:string;ranks:string;region:string;made:number;since?:number;until?:number;source?:string;sourceUrl?:string;topItems?:string[];performance:Performance|null;itemBuilds:(Performance & {championId:string;items:string[];top4:number;winRate:number})[]};
 export type PivotLevel = {
   level: number;
   units: string[];
+  boards?: {units:string[];positions:Record<string,number>;average?:number;games?:number;roundWinRate?:number}[];
+  rollingGold?: number;
   stage: string;
   swaps: { championId: string; replaces: string }[];
   variants: { championId: string; replaces: string }[][];
@@ -127,8 +135,58 @@ export const allAugments: Record<
 > = registry.augments;
 export const pivotSnapshot = pivot;
 export const allTraits = workspace.traits;
-export const traitIcon = (name: string) =>
-  `./assets/traits/${allTraits.find((t) => t.name === name)?.id}.png`;
+const set19AssetRoot = "https://blitz-cdn.blitz.gg/blitz";
+let previewAssets = false;
+export const traitIcon = (name: string) => {
+  const id = allTraits.find(t => t.name === name)?.id;
+  return previewAssets ? `${set19AssetRoot}/tft/traits/light/${id}.webp` : `./assets/traits/${id}.png`;
+};
+export const itemIcon = (id: string) => previewAssets ? `${set19AssetRoot}/tft/items/set19/${id}.webp` : `./assets/items/${id}.png`;
+export const augmentIcon = (id: string) => previewAssets ? `${set19AssetRoot}/tft/augments/set19/${id}.webp` : `./assets/augments/${id}.png`;
+
+const liveData = {
+  data: {
+    champions: [...champions], traits: allTraits.map(trait => ({...trait, description:""})),
+    items: allItems.map(item => itemById[item.id]),
+    augments: {...allAugments},
+  },
+  dataset: {...dataset}, thresholds: {...traitThresholds}, names: {...itemNames}, details: {...itemById},
+};
+let nativePreviewRevision: string | null = null;
+export function useNativeSeason(value?: {data: PreviewData; patch: string; revision: string}) {
+  if (value) {
+    if (nativePreviewRevision !== value.revision) loadPreviewData(value.data, value.patch);
+    nativePreviewRevision = value.revision;
+  } else if (nativePreviewRevision !== null) {
+    applySeasonData(liveData.data, false);
+    Object.assign(dataset, liveData.dataset);
+    Object.assign(traitThresholds, liveData.thresholds);
+    Object.assign(itemNames, liveData.names);
+    Object.assign(itemById, liveData.details);
+    nativePreviewRevision = null;
+  }
+}
+export function loadPreviewData(data: PreviewData, patch: string) {
+  dataset.set = 19;
+  dataset.name = "Prismatic Tour";
+  dataset.patch = patch;
+  applySeasonData(data, true);
+}
+function applySeasonData(data: PreviewData, preview: boolean) {
+  previewAssets = preview;
+  champions.splice(0, champions.length, ...data.champions);
+  allTraits.splice(0, allTraits.length, ...data.traits);
+  allItems.splice(0, allItems.length, ...data.items);
+  function replace<T>(target: Record<string, T>, entries: [string, T][]) {
+    for (const key of Object.keys(target)) delete target[key];
+    Object.assign(target, Object.fromEntries(entries));
+  }
+  replace(byId, data.champions.map(unit => [unit.id, unit]));
+  replace(itemNames, data.items.map(item => [item.id, item.name]));
+  replace(itemById, data.items.map(item => [item.id, item]));
+  replace(traitThresholds, data.traits.map(trait => [trait.name, trait.breakpoints]));
+  replace(allAugments, Object.entries(data.augments));
+}
 export const initialComps: Comp[] = [
   ...(pivot.comps as unknown as Comp[]),
   ...guides,
@@ -150,5 +208,5 @@ export const shops = [
     "DA_18_Lillia",
   ],
 ];
-export const portrait = (id: string) => "./assets/portraits/" + id + ".png";
-export const splash = (id: string) => "./assets/champions/" + id + ".png";
+export const portrait = (id: string) => previewAssets ? `${set19AssetRoot}/tft/champion_squares/set19/${id}.webp` : `./assets/portraits/${id}.png`;
+export const splash = (id: string) => previewAssets ? `${set19AssetRoot}/centered-tft/set19/${id}.webp` : `./assets/champions/${id}.png`;

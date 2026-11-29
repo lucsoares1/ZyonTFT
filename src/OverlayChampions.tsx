@@ -1,11 +1,12 @@
+import { reducedVisualMotion } from "./graphics-preferences";
 import {useEffect, useMemo, useRef, useState, type CSSProperties} from 'react';
-import {Check, ChevronLeft, ChevronRight, Coins, Search, X} from 'lucide-react';
-import {allItems, byId, champions, dataset, initialComps, pivotSnapshot, portrait, traitIcon} from './data';
+import {ChevronLeft, ChevronRight, Search, X} from 'lucide-react';
+import {allItems, byId, dataset, initialComps, pivotSnapshot, portrait} from './data';
 import {indexItemRecommendations, recommendItems} from './item-recommendations.mjs';
 import {ownShoppingWishes} from './duo-plans.mjs';
+import {CatalogPortrait, ChampionCostGroups, championCosts, filterChampions} from './ChampionCatalog';
 import './overlay-champions.css';
 
-const normalize = (value:string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
 let viewMemory = {query:'',cost:0,onlyTargets:false};
 
 export function OverlayChampions({state}:{state:any}) {
@@ -54,10 +55,9 @@ export function OverlayChampions({state}:{state:any}) {
   function scrollSelection(direction:number){
     close();
     const list=selectionList.current;
-    if(list)list.scrollBy({left:direction*Math.max(64,list.clientWidth*.8),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    if(list)list.scrollBy({left:direction*Math.max(64,list.clientWidth*.8),behavior:reducedVisualMotion()?'instant':'smooth'});
   }
-  const filtered = champions.filter(champion => (!cost || champion.cost === cost) && (!onlyTargets || ownIds.has(champion.id)) && normalize(`${champion.name} ${champion.traits.join(' ')} ${(champion.aliases || []).join(' ')}`).includes(normalize(query))).sort((first, second) => first.cost - second.cost || first.name.localeCompare(second.name, 'pt-BR'));
-  const costGroups = [...new Set(filtered.map(entry => entry.cost))].map(value => ({cost:value,units:filtered.filter(entry => entry.cost === value)}));
+  const filtered = filterChampions(query, cost, onlyTargets ? ownIds : undefined);
   const guides = state.saved?.comps || initialComps;
   const championStatistics = state.championStatistics || (pivotSnapshot as any).championStatistics || {};
   const itemIndex = useMemo(() => indexItemRecommendations(guides, allItems, {...dataset,championStatistics}), [guides,championStatistics]);
@@ -84,24 +84,22 @@ export function OverlayChampions({state}:{state:any}) {
   return <section className="overlay-champions" aria-label="Campeões para comprar" onKeyDown={event => {if (event.key === 'Escape' && inspected) {event.stopPropagation();close();}}}>
     <div className="oc-controls">
       <label className="oc-search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Campeão ou característica" aria-label="Buscar campeão ou característica"/>{query && <button aria-label="Limpar busca" onClick={() => setQuery('')}><X size={15}/></button>}</label>
-      <div className="oc-filters"><button aria-pressed={!onlyTargets} onClick={() => setOnlyTargets(false)}>Todos</button><button aria-pressed={onlyTargets} onClick={() => setOnlyTargets(true)}>Procurando <span>{ownIds.size}</span></button><label>Custo<select aria-label="Filtrar custo dos campeões" value={cost} onChange={event => setCost(Number(event.target.value))}><option value={0}>Todos</option>{[...new Set(champions.map(entry => entry.cost))].sort((first,second)=>first-second).map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>
+      <div className="oc-filters"><button aria-pressed={!onlyTargets} onClick={() => setOnlyTargets(false)}>Todos</button><button aria-pressed={onlyTargets} onClick={() => setOnlyTargets(true)}>Procurando <span>{ownIds.size}</span></button><label>Custo<select aria-label="Filtrar custo dos campeões" value={cost} onChange={event => setCost(Number(event.target.value))}><option value={0}>Todos</option>{championCosts.map(value => <option key={value} value={value}>{value}</option>)}</select></label></div>
     </div>
     <div className="oc-catalog" aria-label="Campeões disponíveis" onScroll={close}><p className="oc-count"><span>{filtered.length} campeões</span><span>Passe o mouse para ver itens</span></p>
-      {costGroups.map(group => <section className="oc-cost-group" key={group.cost} data-cost={group.cost} aria-label={`Campeões de custo ${group.cost}`}>
-      <header className="oc-cost-heading"><h3><Coins size={15}/><span>{group.cost}</span><span className="oc-cost-label">ouro</span></h3><span>{group.units.length} campeões</span></header>
-      <div className="oc-grid">{group.units.map(entry => {
+      <ChampionCostGroups units={filtered} renderChampion={entry => {
         const marked = ownIds.has(entry.id);
         return <div className="oc-unit" key={entry.id} data-marked={marked}>
           <button className="oc-champion" data-champion-id={entry.id} disabled={Boolean(pending)} aria-pressed={marked} aria-busy={pending === entry.id} aria-describedby={inspected===entry.id?'oc-item-tooltip':undefined} aria-label={`${marked ? 'Desmarcar' : 'Marcar'} ${entry.name} para comprar`} onMouseEnter={event=>inspect(entry.id,event.currentTarget)} onMouseLeave={leave} onFocus={event=>inspect(entry.id,event.currentTarget)} onBlur={leave} onClick={() => {close();void toggle(entry.id);}}>
-            <span className={`oc-portrait cost-${entry.cost}`}><img src={portrait(entry.id)} alt="" draggable={false}/><span className="oc-unit-traits" aria-label={entry.traits.join(' · ')}>{entry.traits.map(trait => <img key={trait} src={traitIcon(trait)} alt={trait} title={trait}/>)}</span>{marked && <span className="oc-mark"><Check size={13}/></span>}</span><strong>{entry.name}</strong>
+            <CatalogPortrait champion={entry} marked={marked}/><strong>{entry.name}</strong>
           </button>
         </div>;
-      })}</div></section>)}
+      }}/>
       {!filtered.length && <div className="oc-empty"><Search size={24}/><strong>{onlyTargets ? 'Nenhum campeão marcado com estes filtros' : 'Nenhum campeão encontrado'}</strong><p>{onlyTargets ? 'Marque os campeões que quer encontrar na sua loja.' : 'Busque por outro nome ou característica.'}</p><button onClick={() => {setQuery('');setCost(0);setOnlyTargets(false);}}>Mostrar todos</button></div>}
     </div>
     {champion && recommendation && <section id="oc-item-tooltip" role="tooltip" className="oc-inspector oc-hover-inspector" style={inspectorStyle} aria-label={`Itens de ${champion.name}`} onMouseEnter={cancelHover} onMouseLeave={leave}>
       <header><img src={portrait(champion.id)} alt=""/><div><h3>{champion.name}</h3><p>{champion.traits.join(' · ')}</p></div><button onClick={close} aria-label="Fechar itens do campeão"><X size={17}/></button></header>
-      <div className="oc-inspector-scroll"><div className="oc-item-heading"><h4>{recommendation.mode==='statistics'?'Conjunto do campeão':'Itens publicados'}</h4><span>{recommendation.mode==='statistics'?'PivotTFT · Emerald+':'Guias de comps'}</span></div>
+      <div className="oc-inspector-scroll"><div className="oc-item-heading"><h4>{recommendation.mode==='statistics'?'Conjunto do campeão':recommendation.itemRanking?'Itens mais usados':'Itens publicados'}</h4><span>{recommendation.mode==='statistics'?'PivotTFT · Emerald+':recommendation.itemRanking?.source||'Guias de comps'}</span></div>
       {recommendation.primary.length ? <><div className="oc-items">{recommendation.primary.map((item:any,index:number) => <span key={item.id+'-'+index} title={item.name}><img src={`./assets/items/${item.id}.png`} alt=""/><span>{item.name}</span></span>)}</div>{recommendation.statistics && <><p className="oc-build-result"><strong>{recommendation.statistics.builds[0].average.toFixed(2).replace('.',',')}</strong> média <span>{recommendation.statistics.builds[0].games.toLocaleString('pt-BR')} partidas</span></p><p className="oc-source">Melhor média entre os conjuntos da amostra. Patch {recommendation.statistics.patch} · {new Date(recommendation.statistics.made*1000).toLocaleDateString('pt-BR')}. Não garante o melhor resultado em toda comp.</p>{recommendation.statistics.builds.length>1&&<div className="oc-build-alternatives"><h4>Outros conjuntos</h4>{recommendation.statistics.builds.slice(1).map((build:any,index:number)=><div key={index}><span>{build.items.map((id:string,itemIndex:number)=><img key={id+'-'+itemIndex} src={`./assets/items/${id}.png`} alt={allItems.find(item=>item.id===id)?.name||id} title={allItems.find(item=>item.id===id)?.name}/>)}</span><b>{build.average.toFixed(2).replace('.',',')}</b><small>{build.games.toLocaleString('pt-BR')} partidas</small></div>)}</div>}</>}{recommendation.context && <p className="oc-source">Na comp {recommendation.context}.</p>}{recommendation.mode==='guides'&&<p className="oc-source">Itens publicados para este campeão nos guias. Sem amostra estatística válida de conjunto.</p>}</> : <p className="oc-source">Sem conjunto específico disponível para este campeão. Não usamos um kit genérico da classe como se fosse o meta dele.</p>}
       </div>
     </section>}

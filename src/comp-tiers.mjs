@@ -7,6 +7,7 @@ export const tierSections = [
     title: "Tier C",
     description: "Rotas que dependem das condições da partida",
   },
+  { id: "D", title: "Tier D", description: "Composições mais situacionais da fonte" },
   {
     id: "X",
     title: "Tier X",
@@ -19,8 +20,8 @@ export const tierSections = [
   },
   {
     id: "legacy",
-    title: "Base anterior",
-    description: "Curadoria Mobalytics, separada da classificação PivotTFT",
+    title: "Curadoria Mobalytics",
+    description: "Composições da fonte sem tier atribuído",
   },
   {
     id: "personal",
@@ -28,11 +29,17 @@ export const tierSections = [
     description: "Composições personalizadas, sem tier atribuído",
   },
 ];
+export const sourceOrder = ["Blitz", "MetaTFT", "PivotTFT"];
+export const sourceRank = comp => {
+  const rank = sourceOrder.indexOf(comp.source?.name);
+  return rank < 0 ? sourceOrder.length : rank;
+};
 export function compTier(comp, { set = 18, patch = "18.6" } = {}) {
   if (!comp.source || comp.style === "Personalizada") return "personal";
-  if (comp.source.name !== "PivotTFT" || !comp.pivot) return "legacy";
-  if (comp.source.set !== set || comp.source.patch !== patch) return "unranked";
-  return ["S", "A", "B", "C", "X"].includes(comp.tier) ? comp.tier : "unranked";
+  if (!sourceOrder.includes(comp.source.name) || !comp.pivot) return "legacy";
+  const supportedPatch = set === 19 || comp.source.name === "PivotTFT" ? patch : "18.7";
+  if (comp.source.set !== set || comp.source.patch !== supportedPatch) return "unranked";
+  return ["S", "A", "B", "C", "D", "X"].includes(comp.tier) ? comp.tier : "unranked";
 }
 export function buildCompSections(
   comps,
@@ -43,7 +50,7 @@ export function buildCompSections(
     .map((section) => {
       const builds = comps.filter(
         (c) => compTier(c, { set, patch }) === section.id,
-      );
+      ).sort((a,b) => sourceRank(a) - sourceRank(b));
       const seen = new Set(),
         rows = [];
       for (const c of builds) {

@@ -1,0 +1,92 @@
+{
+  "normal": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      2,
+      2
+    ],
+    "fallback": "default"
+  },
+  "alternate": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      13,
+      4
+    ],
+    "fallback": "pointer"
+  },
+  "text": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      14,
+      14
+    ],
+    "fallback": "text"
+  },
+  "precision": {
+    "frames": 26,
+    "frameMs": 50,
+    "hotspot": [
+      13,
+      14
+    ],
+    "fallback": "crosshair"
+  },
+  "move": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      14,
+      14
+    ],
+    "fallback": "move"
+  },
+  "busy": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      2,
+      2
+    ],
+    "fallback": "progress"
+  },
+  "horizontal": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      14,
+      14
+    ],
+    "fallback": "ew-resize"
+  },
+  "vertical": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      14,
+      13
+    ],
+    "fallback": "ns-resize"
+  },
+  "nwse": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      15,
+      14
+    ],
+    "fallback": "nwse-resize"
+  },
+  "nesw": {
+    "frames": 30,
+    "frameMs": 50,
+    "hotspot": [
+      14,
+      15
+    ],
+    "fallback": "nesw-resize"
+  }
+}

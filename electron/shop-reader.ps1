@@ -395,8 +395,8 @@ public class ZyonWindows {
         $key=$client -join ','
         $fit=[ZyonWindows]::FitShopRect($client,@($bounds.X,$bounds.Y,$bounds.Width,$bounds.Height))
         $fit=[ZyonWindows]::ResolveShopFrame($fit,$manualFrame)
-        $frameRect=@{x=$fit[0];y=$fit[1];width=$fit[2];height=$fit[3]}
         if($key -ne $frameGeometryKey){
+          $frameRect=@{x=$fit[0];y=$fit[1];width=$fit[2];height=$fit[3]}
           $frameLeft=[int]($bounds.Width*$fit[0]);$frameTop=[int]($bounds.Height*$fit[1])
           $frameSlotWidth=[int]($bounds.Width*$fit[2]/5);$frameHeight=[int]($bounds.Height*$fit[3])
           $cardRects=@($null,$null,$null,$null,$null);$rectAttempt=@(0L,0L,0L,0L,0L);$frameGeometryKey=$key;$frameAligned=$false;$frameAlignAttempt=0L
@@ -422,10 +422,20 @@ public class ZyonWindows {
       $frameAlignAttempt=$capturedAt
       if($manualFrame.Length -ne 4){
         $aligned=[ZyonWindows]::AlignShopFrame($frame,@([double]$frameRect.x,[double]$frameRect.y,[double]$frameRect.width,[double]$frameRect.height))
-        if([Math]::Abs($frameRect.x-$aligned[0]) -gt .00001){$cardRects=@($null,$null,$null,$null,$null);$rectAttempt=@(0L,0L,0L,0L,0L)}
+        $frameAligned=[ZyonWindows]::ConfirmShopFrame($frame,$aligned)
+        if([Math]::Abs($frameRect.x-$aligned[0]) -gt .00001){
+          $cardRects=@($null,$null,$null,$null,$null);$rectAttempt=@(0L,0L,0L,0L,0L)
+          if($frameAligned -and $config.automaticRect){
+            # Use the verified horizontal origin for automatic name crops and
+            # clicks too. Keep manual OCR calibration and HUD crops independent.
+            $left=$bounds.X+[int]($bounds.Width*$aligned[0])
+            [ZyonWindows]::SetShopBounds($left,$cardTop,$totalWidth,$cardHeight)
+            [ZyonWindows]::ResetVisuals()
+            $cachedNames=@('','','','','');$lastRead=@(0L,0L,0L,0L,0L);$pendingClicks=@()
+          }
+        }
         $frameRect=@{x=$aligned[0];y=$aligned[1];width=$aligned[2];height=$aligned[3]}
         $frameLeft=[int]($bounds.Width*$aligned[0]);$frameSlotWidth=[int]($bounds.Width*$aligned[2]/5)
-        $frameAligned=[ZyonWindows]::ConfirmShopFrame($frame,$aligned)
       }else{$frameAligned=$true}
     }
     $frameClicks=@([ZyonWindows]::Drain($capturedAt)|Where-Object{$_.pid -eq $foregroundId}|ForEach-Object{@{slot=$_.slot;at=$_.at}})

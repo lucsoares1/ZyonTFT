@@ -1,0 +1,202 @@
+/* Desktop comp motion uses the same lime lead and crimson accents as the menu. */
+.zyon-absol-shell .zy-comp-motion {
+  position: relative;
+  display: flow-root;
+  min-width: 0;
+}
+
+.zyon-absol-shell .zy-comp-motion > .comp-expanded {
+  animation: none;
+}
+
+.zyon-absol-shell .comp-list {
+  position: relative;
+}
+
+.zyon-absol-shell .comp-list .comp-row-summary {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 126px;
+}
+
+.zy-library-scope-sweep {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zy-comp-motion:is([data-motion], [data-preparing]) {
+    overflow: clip;
+  }
+
+  .zyon-absol-shell .zy-comp-motion[data-motion="opening"] {
+    display: grid;
+  }
+
+  .zy-comp-motion[data-motion="opening"] > .comp-expanded {
+    align-self: start;
+  }
+
+  .zy-comp-motion[data-preparing]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: var(--abs-lime);
+    transform-origin: left;
+    animation: zy-comp-prepare 150ms cubic-bezier(.2,.72,.3,1) both;
+  }
+
+  .workspace-v4.zyon-reimagined.zyon-absol-shell .tier-section-cards .comp-row:has(> .zy-comp-motion:is([data-preparing], [data-motion])) {
+    clip-path: none;
+  }
+
+  .workspace-v4.zyon-reimagined.zyon-absol-shell .tier-section-cards .comp-row > .zy-comp-motion[data-motion] > .comp-expanded {
+    clip-path: none;
+  }
+
+  .zy-comp-motion[data-motion]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 3px;
+    pointer-events: none;
+    background: var(--abs-lime);
+  }
+
+  .zy-comp-motion[data-motion="opening"]::after {
+    animation: zy-comp-lime-lead 260ms ease-out both;
+  }
+
+  .zy-comp-motion[data-motion="closing"]::after {
+    animation: zy-comp-lime-return 190ms ease-in both;
+  }
+
+  .zyon-absol-shell .comp-row-summary .zy-style-tag {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .zyon-absol-shell .comp-row.row-expanded .comp-row-summary .zy-style-tag,
+  .zyon-absol-shell .comp-row .zy-comp-select.is-pinned > .zyon-mark {
+    animation: zy-comp-badge-pop 180ms steps(1, end) both;
+  }
+
+  .zyon-absol-shell .comp-row.row-expanded .comp-row-summary .zy-style-tag::after {
+    content: "";
+    position: absolute;
+    inset: 14% -4% 19%;
+    pointer-events: none;
+    background: linear-gradient(transparent 20%, var(--abs-lime) 20% 34%, transparent 34% 66%, var(--abs-crimson) 66% 78%, transparent 78%);
+    animation: zy-comp-badge-tear 165ms steps(1, end) both;
+  }
+
+  .zyon-absol-shell .zy-comp-motion :is(.comp-guide[role="tabpanel"], .editor-panel) {
+    position: relative;
+  }
+
+  .zyon-absol-shell .zy-comp-motion :is(.comp-guide[role="tabpanel"], .editor-panel)::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(90deg, var(--abs-lime), var(--abs-crimson) 60%, transparent);
+    transform-origin: left;
+    animation: zy-comp-selection 190ms ease-out both;
+  }
+
+  .zyon-absol-shell .zy-comp-motion :is(.zy-comp-summary, .zy-path-content) > :first-child {
+    animation: zy-comp-section-in 180ms cubic-bezier(.2,.7,.3,1);
+  }
+
+  .zyon-absol-shell .zy-comp-motion :is(button, summary):not(:disabled):active,
+  .zyon-absol-shell :is(.library-scopes button, .library-create, .zy-comp-select):not(:disabled):active {
+    scale: .98;
+  }
+
+  .zyon-absol-shell .detail-toolbar :is(.detail-planner, .detail-pin) > :last-child,
+  .zyon-absol-shell .zy-comp-motion :is(.zy-path-option, .zy-overview-opening-card) svg {
+    transition: translate 150ms cubic-bezier(.2,.7,.3,1);
+  }
+
+  .zyon-absol-shell .detail-toolbar :is(.detail-planner, .detail-pin):is(:hover, :focus-visible) > :last-child,
+  .zyon-absol-shell .zy-comp-motion :is(.zy-path-option, .zy-overview-opening-card):is(:hover, :focus-visible) svg {
+    translate: 3px 0;
+  }
+
+  .zyon-absol-shell :is(
+    .library-scopes button[aria-pressed="true"],
+    .detail-tabs button[aria-selected="true"],
+    .zy-path-modes button[aria-pressed="true"],
+    .zy-path-levels button[aria-pressed="true"],
+    .zy-overview-board-levels button[aria-pressed="true"]
+  ) {
+    position: relative;
+  }
+
+  .zyon-absol-shell.zyon-reimagined :is(
+    .library-scopes button[aria-pressed="true"],
+    .detail-tabs button[aria-selected="true"],
+    .zy-path-modes button[aria-pressed="true"],
+    .zy-path-levels button[aria-pressed="true"],
+    .zy-overview-board-levels button[aria-pressed="true"]
+  )::after {
+    content: "";
+    display: block;
+    position: absolute;
+    inset: 1px 7px auto;
+    height: 2px;
+    pointer-events: none;
+    background: var(--abs-lime);
+    transform-origin: left;
+    animation: zy-comp-selection 190ms cubic-bezier(.18,.8,.35,1) both;
+  }
+
+  .zy-library-scope-sweep {
+    z-index: 1;
+    height: 1px;
+    background: linear-gradient(90deg, var(--abs-lime), var(--abs-crimson) 58%, transparent);
+    transform-origin: left;
+    animation: zy-comp-selection 230ms cubic-bezier(.18,.8,.35,1) both;
+  }
+}
+
+@keyframes zy-comp-lime-lead {
+  0%, 40% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes zy-comp-prepare {
+  from { transform: scaleX(.08); }
+  to { transform: scaleX(1); }
+}
+
+@keyframes zy-comp-lime-return {
+  0% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+
+@keyframes zy-comp-badge-pop {
+  0%, 100% { transform: none; }
+  16% { transform: translate(-2px, -1px) scale(1.13); }
+  33% { transform: translate(2px, 0) scale(1.05); }
+  52% { transform: none; }
+}
+
+@keyframes zy-comp-badge-tear {
+  0%, 62%, 100% { opacity: 0; }
+  15% { opacity: .9; transform: translateX(3px); }
+  38% { opacity: .75; transform: translateX(-3px); }
+}
+
+@keyframes zy-comp-section-in {
+  from { opacity: .7; translate: 0 5px; }
+  to { opacity: 1; translate: none; }
+}
+
+@keyframes zy-comp-selection {
+  0% { transform: scaleX(.08); opacity: .6; }
+  32% { opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}

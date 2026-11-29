@@ -1,3 +1,4 @@
+import { dataset } from "./data";
 import { compTier } from "./comp-tiers.mjs";
 import type { Comp } from "./data";
 import tierS from "./assets/tiers/tier-s.svg";
@@ -11,7 +12,7 @@ export function TierBadge({
   tier: string;
   className?: string;
 }) {
-  const label = ["S", "A", "B", "C", "X"].includes(tier)
+  const label = ["S", "A", "B", "C", "D", "X"].includes(tier)
     ? tier
     : tier === "legacy"
       ? "M"
@@ -55,5 +56,5 @@ export function TierBadge({
   );
 }
 export function CompTierBadge({ comp }: { comp: Comp }) {
-  return <TierBadge tier={compTier(comp)} />;
+  return <TierBadge tier={compTier(comp, dataset)} />;
 }

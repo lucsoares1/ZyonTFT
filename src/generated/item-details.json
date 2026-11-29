@@ -224,7 +224,7 @@
     ]
   },
   "DA_InfinityEdge": {
-    "desc": "Recebe Precisão.\n{{TFT_Keyword_Precision}}",
+    "desc": "Recebe Precisão.",
     "stats": [
       "+35% DdA",
       "+35% Crítico"
@@ -292,7 +292,7 @@
     ]
   },
   "DA_JeweledGauntlet": {
-    "desc": "Recebe Precisão.\n{{TFT_Keyword_Precision}}",
+    "desc": "Recebe Precisão.",
     "stats": [
       "+35 PdH",
       "+35% Crítico"
@@ -559,14 +559,14 @@
     ]
   },
   "DA_InfinityEdgeRadiant": {
-    "desc": "Recebe Precisão.\n{{TFT_Keyword_Precision}}",
+    "desc": "Recebe Precisão.",
     "stats": [
       "+75% DdA",
       "+75% Crítico"
     ]
   },
   "DA_JeweledGauntletRadiant": {
-    "desc": "Recebe Precisão.\n{{TFT_Keyword_Precision}}",
+    "desc": "Recebe Precisão.",
     "stats": [
       "+75 PdH",
       "+75% Crítico"
@@ -666,7 +666,7 @@
     ]
   },
   "DA_Artifact_Mittens": {
-    "desc": "Encolhe o usuário, concedendo Velocidade de Movimento aumentada e imunidade a Lentidão, Queimadura e Ferimento.\n{{TFT_Keyword_Chill}}\n{{TFT_Keyword_Burn}}\n{{TFT_Keyword_Wound}}",
+    "desc": "Encolhe o usuário, concedendo Velocidade de Movimento aumentada e imunidade a Lentidão, Queimadura e Ferimento.",
     "stats": [
       "+65% Vel. Ataque"
     ]

@@ -46,6 +46,7 @@ const traits = set.traits
     id: t.apiName,
     name: t.name,
     breakpoints: t.effects.map((e) => e.minUnits).filter(Number.isFinite),
+    tierStyles: t.effects.filter((e) => Number.isFinite(e.minUnits)).map((e) => e.style ?? null),
   }))
   .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
 const jobs = [];

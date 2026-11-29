@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { reducedVisualMotion } from "./graphics-preferences";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   Activity,
   GripVertical,
@@ -33,6 +34,13 @@ const destinations = [
 function action(type: string, panel?: string) {
   return window.zyon?.overlayAction({ type, panel } as any);
 }
+function showChampionTooltip(id: string, portrait: HTMLElement) {
+  const bounds = portrait.getBoundingClientRect();
+  void window.zyon?.itemTooltip({ type: "show", kind: "champion", id, x: bounds.left + bounds.width / 2 });
+}
+function hideChampionTooltip(id?: string) {
+  void window.zyon?.itemTooltip({ type: "hide", kind: "champion", id });
+}
 function useOverlayState(enabled = true) {
   const [state, setState] = useState<any>(null);
   useEffect(() => {
@@ -46,12 +54,24 @@ function useOverlayState(enabled = true) {
 }
 
 export function OverlayLauncher({state:providedState,renderGuide}:{state?:any;renderGuide?:(state:any)=>ReactNode} = {}) {
+  const companion = useRef<HTMLElement>(null);
+  useLayoutEffect(() => window.zyon?.onLauncherPointer?.(inside => {
+    companion.current?.toggleAttribute("data-native-hover", inside);
+  }), []);
   const subscribedState = useOverlayState(!providedState);
   const state = providedState || subscribedState;
   const comp = state?.guideComp;
   const collapsed = state?.overlayLayout?.summaryCollapsed;
   const integrated = state?.overlayLayout?.presentation === 'integrated';
   const activePanel = integrated ? state?.overlayLayout?.activePanel : null;
+  useEffect(() => {
+    const dismiss = () => hideChampionTooltip();
+    window.addEventListener("blur", dismiss);
+    return () => {
+      dismiss();
+      window.removeEventListener("blur", dismiss);
+    };
+  }, [comp?.id, collapsed, activePanel]);
   const [retainedPanel,setRetainedPanel] = useState<string|null>(null);
   const [retainedSummary,setRetainedSummary] = useState(false);
   useEffect(()=>{
@@ -69,29 +89,34 @@ export function OverlayLauncher({state:providedState,renderGuide}:{state?:any;re
     return()=>window.removeEventListener('resize',resize);
   },[activePanel,comp,integrated,collapsed]);
   useLayoutEffect(()=>{
-    if(integrated)void window.zyon?.overlayAction({type:'layoutReady',reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
+    if(integrated)void window.zyon?.overlayAction({type:'layoutReady',reducedMotion:reducedVisualMotion()});
   },[integrated,activePanel,comp?.champions?.length,collapsed]);
   const shownPanel=activePanel||retainedPanel;
+  const menuOpen = integrated
+    ? Boolean(shownPanel)
+    : Boolean(state?.overlayLayout?.activePanel || state?.overlayLayout?.pinnedPanel);
   return (
-    <section className={`zy-companion ${integrated?'zy-integrated':''}`} data-expanded={!!comp && !collapsed} data-open={!!shownPanel} data-has-comp={!!comp}>
+    <section ref={companion} className={`zy-companion ${integrated?'zy-integrated':''}`} data-expanded={!!comp && !collapsed} data-open={!!shownPanel} data-menu-open={menuOpen} data-has-comp={!!comp}>
     <nav className="zy-launcher" aria-label="Ferramentas Zyon TFT">
       <span className="zy-launcher-grip" title="Arraste para mover">
         <GripVertical size={12} />
       </span>
-      {destinations.map(({ id, label, Icon }) => (
-        <button
-          key={id}
-          title={label}
-          aria-label={`Abrir ${label}`}
-          aria-pressed={
-            state?.overlayLayout?.activePanel === id ||
-            state?.overlayLayout?.pinnedPanel === id
-          }
-          onClick={() => void action("toggle", id)}
-        >
-          <Icon size={21} />
-        </button>
-      ))}
+      <div className="zy-launcher-tools">
+        {destinations.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            title={label}
+            aria-label={`Abrir ${label}`}
+            aria-pressed={
+              state?.overlayLayout?.activePanel === id ||
+              state?.overlayLayout?.pinnedPanel === id
+            }
+            onClick={() => void action("toggle", id)}
+          >
+            <Icon size={21} />
+          </button>
+        ))}
+      </div>
       {integrated ? <button className="zy-summary-toggle" aria-label={collapsed?'Expandir overlay':'Minimizar overlay'} title={collapsed?'Expandir overlay':'Minimizar overlay'} aria-expanded={!collapsed} onClick={()=>void action('summaryToggle')}>{collapsed?<Maximize2 size={17}/>:<Minimize2 size={17}/>}</button> : comp&&!collapsed&&<button className="zy-presentation-control" aria-label="Testar painel integrado" title="Testar conteúdo e resumo na mesma janela" onClick={()=>void window.zyon?.overlayAction({type:'setPresentation',value:'integrated'})}><PanelTop size={16}/><span>Testar painel integrado</span></button>}
       {comp && !integrated && <button className="zy-summary-toggle" aria-label={collapsed ? "Mostrar resumo da comp" : "Recolher resumo da comp"} aria-expanded={!collapsed} onClick={() => void action("summaryToggle")}>
         {collapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
@@ -103,17 +128,31 @@ export function OverlayLauncher({state:providedState,renderGuide}:{state?:any;re
     {comp && (!collapsed || (integrated&&retainedSummary)) && <section className="zy-companion-summary" aria-label="Resumo da composição">
       <header className="zy-summary-identity"><CompTierBadge comp={comp} /><strong title={comp.name}>{comp.name}</strong><span>{comp.style}</span></header>
       <div className="zy-summary-roster" style={{gridTemplateColumns:`repeat(${comp.champions.length}, minmax(0, 1fr))`}} aria-label="Equipe completa">
-        {comp.champions.map((id:string) => <div className="zy-summary-unit" key={id} title={byId[id]?.name || id}>
+        {comp.champions.map((id:string) => <div className="zy-summary-unit" key={id}>
           {comp.stars?.[id] === 3 && <span className="zy-summary-stars" aria-label="Meta de três estrelas">{[0,1,2].map(index => <Star key={index} size={9} fill="currentColor"/>)}</span>}
-          <img className={`zy-summary-portrait cost-${byId[id]?.cost || 1}`} src={portrait(id)} alt={byId[id]?.name || id} draggable={false}/>
+          <div className={`zy-summary-frame cost-${byId[id]?.cost || 1}`}
+            tabIndex={0}
+            onPointerEnter={event => {
+              if (event.pointerType === "mouse") showChampionTooltip(id, event.currentTarget);
+            }}
+            onPointerLeave={() => hideChampionTooltip(id)}
+            onFocus={event => showChampionTooltip(id, event.currentTarget)}
+            onBlur={() => hideChampionTooltip(id)}
+            onKeyDown={event => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              hideChampionTooltip(id);
+            }}
+          >
+            <img className="zy-summary-portrait" src={portrait(id)} alt={byId[id]?.name || id} draggable={false}/>
+          </div>
           <Items ids={equipmentFor(comp,id)} className="zy-summary-items" compact/>
-          <span>{byId[id]?.name || id}</span>
+          <span className="zy-summary-unit-name">{byId[id]?.name || id}</span>
         </div>)}
       </div>
       <footer className="zy-summary-actions">
         <button onClick={() => void action("details")}><Eye size={15}/>Ver detalhes</button>
         <button onClick={() => void action("library")}><Layers3 size={15}/>Ver comps</button>
-        <span className="zy-summary-reading" data-active={!!state.readerActive}>{state.readerActive ? "OCR ativo" : "OCR pausado"}</span>
       </footer>
     </section>}
     </section>
@@ -190,9 +229,9 @@ export function ModularPanel({
       )}
       <div className="zy-task-body">
         {panel === "comp" ? <OverlayCompDetails state={state} renderGuide={renderGuide}/> : panel === "champions" ? (
-          <OverlayChampions state={state} />
+          state.previewSeason ? <p className="zy-task-error">As marcações da loja ainda estão desativadas para o Set 19 PBE.</p> : <OverlayChampions state={state} />
         ) : panel === "duo" ? (
-          <div className="zy-duo-surface"><SocialPanel native gameState={state} /></div>
+          state.previewSeason ? <p className="zy-task-error">O compartilhamento de planos da dupla ainda está desativado no PBE.</p> : <div className="zy-duo-surface"><SocialPanel native gameState={state} /></div>
         ) : (
           <>
             {panel === "status" && (
@@ -206,7 +245,7 @@ export function ModularPanel({
                 </h2>
                 <p>
                   {state.readerError ||
-                    "Nível, ouro e compras vêm da leitura do jogo. Abrir um painel não muda suas cópias."}
+                    (state.previewSeason ? "O guia Set 19 está em consulta. As marcações da loja ficam desativadas enquanto ele estiver fixado." : "Nível, ouro e compras vêm da leitura do jogo. Abrir um painel não muda suas cópias.")}
                 </p>
                 <p className="zy-shop-legend" aria-label="Legenda das bandeirinhas da loja">
                   <span><i data-kind="buy" />Para você</span>

@@ -1,0 +1,217 @@
+.workspace-v4.zyon-reimagined .settings-layout {
+  --settings-edge: #4b3a43;
+  --settings-muted: #c4b9c0;
+  --settings-cut: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+  display: grid;
+  grid-template-columns: 206px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(14px, 2vw, 28px);
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding: 4px clamp(12px, 2vw, 24px) 26px;
+  box-sizing: border-box;
+  color: var(--abs-white);
+}
+
+.workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout > nav {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 0 9px 0 0;
+  margin: 0;
+  background: transparent !important;
+  border: 0;
+  border-inline-end: 1px solid var(--settings-edge) !important;
+}
+
+.zyon-absol-shell .settings-layout > nav > button {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 9px;
+  justify-content: flex-start;
+  clip-path: var(--settings-cut);
+  background: #211c20;
+  color: var(--settings-muted);
+  border: 0;
+  text-align: left;
+  font: 600 13px/1.2 var(--abs-font-ui);
+}
+
+.zyon-absol-shell .settings-layout > nav > button > svg { flex: none; }
+.zyon-absol-shell .settings-nav-arrow { margin-inline-start: auto; opacity: .42; }
+.zyon-absol-shell .settings-layout > nav > button[aria-pressed="true"] .settings-nav-arrow { opacity: 1; }
+.zyon-absol-shell .settings-layout > nav > button:focus-visible { outline-offset: -3px !important; }
+
+.zyon-absol-shell .settings-category { min-width: 0; }
+.workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout .settings-category > section {
+  --settings-panel-fill: #1c181b;
+  padding: clamp(18px, 2.2vw, 30px);
+  background: linear-gradient(145deg, #282027 0%, var(--settings-panel-fill) 34%) !important;
+  border-color: var(--settings-edge) !important;
+  border-top: 2px solid #9e415c !important;
+}
+
+.zyon-absol-shell .settings-layout :is(.settings-section-heading, .updates-settings-heading) {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  margin-bottom: 20px;
+}
+
+.workspace-v4.zyon-reimagined .settings-layout :is(.settings-section-heading, .updates-settings-heading) h2 {
+  margin: 1px 0 5px;
+  color: var(--abs-white);
+  font: 400 clamp(25px, 2.4vw, 33px)/1.1 var(--abs-font-display);
+}
+
+.workspace-v4 .settings-layout :is(.settings-section-heading, .updates-settings-heading) p,
+.workspace-v4 .settings-layout :is(.calibration-summary p, .calibration-help, .calibration-advanced p, .reader-warning p, .setting-row small) {
+  margin: 4px 0 0;
+  color: var(--settings-muted);
+  max-width: 68ch;
+  font: 400 13px/1.55 var(--abs-font-ui);
+}
+
+.zyon-absol-shell .settings-layout :is(.settings-emblem, .update-emblem) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  background: #333923;
+  color: var(--abs-lime);
+  clip-path: var(--settings-cut);
+}
+
+.workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout .reader-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  background: #171516 !important;
+  border-color: var(--settings-edge) !important;
+  border-inline-start: 2px solid #82757d !important;
+}
+
+.workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout .reader-status[data-reader-active="true"] {
+  border-inline-start-color: var(--abs-lime) !important;
+}
+
+.zyon-absol-shell .settings-reader-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--abs-white);
+  font: 600 13px/1.3 var(--abs-font-ui);
+}
+
+.zyon-absol-shell .settings-reader-label .live-dot { background: var(--abs-lime); }
+.zyon-absol-shell .settings-reader-label :is(.live-dot, .idle-dot) { flex: none; }
+
+.workspace-v4.zyon-reimagined .settings-layout :is(.reader-status button, .calibration-reset, .updates-settings button) {
+  --chamfer-cut: 8px;
+  --chamfer-border: #775763;
+  --chamfer-bg: #2d2228;
+  min-height: 34px;
+  padding: 7px 12px;
+  color: var(--abs-white);
+  font: 600 12px/1.15 var(--abs-font-ui);
+}
+
+.workspace-v4.zyon-reimagined .settings-layout :is(.reader-status button, .calibration-reset, .updates-settings button):hover {
+  --chamfer-bg: #422733;
+  --chamfer-border: #a66078;
+  color: #fff;
+}
+
+.workspace-v4.zyon-reimagined .settings-layout :is(.reader-status button, .calibration-reset, .updates-settings button):focus-visible {
+  --chamfer-border: var(--abs-lime);
+  outline-offset: -3px !important;
+}
+
+.workspace-v4.zyon-reimagined .settings-layout :is(.reader-status .primary-button, .updates-settings .update-primary) {
+  --chamfer-bg: var(--abs-lime);
+  --chamfer-border: var(--abs-lime);
+  color: var(--abs-ground);
+}
+
+.workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout .shop-calibration {
+  margin: 0;
+  padding: 15px;
+  background: #241d22 !important;
+  border: 1px solid var(--settings-edge) !important;
+}
+
+.zyon-absol-shell .settings-layout .calibration-summary { margin-bottom: 12px; }
+.zyon-absol-shell .settings-layout .calibration-summary h3 { color: var(--abs-white); font-size: 16px; }
+.zyon-absol-shell .settings-layout .calibration-summary > span {
+  background: #303522;
+  border-color: #515b35;
+  color: #dae9a7;
+  font-size: 11px;
+}
+
+.workspace-v4.zyon-reimagined .settings-layout .shop-calibration .calibration-launch {
+  width: fit-content;
+  max-width: 100%;
+  justify-content: flex-start;
+  padding-inline: 13px;
+  font-size: 13px;
+}
+
+.zyon-absol-shell .settings-layout .calibration-launch > svg:last-child { margin-inline-start: 7px; }
+.workspace-v4 .settings-layout .shop-calibration .calibration-help { margin-block: 8px 12px; }
+.workspace-v4.zyon-reimagined .settings-layout .calibration-reset { margin-bottom: 11px; }
+.zyon-absol-shell .settings-layout .calibration-advanced {
+  border-color: var(--settings-edge);
+}
+.zyon-absol-shell .settings-layout .calibration-advanced summary {
+  color: var(--abs-white);
+  font-size: 12px;
+}
+.zyon-absol-shell .settings-layout .calibration-fields label { color: var(--settings-muted); font-size: 12px; }
+
+.zyon-absol-shell .settings-layout .reader-warning {
+  margin-top: 13px;
+  padding: 8px 10px;
+  border: 0;
+  background: #171516;
+}
+.workspace-v4 .settings-layout .reader-warning p { margin: 0; font-size: 12px; }
+
+.workspace-v4 .settings-layout .setting-row {
+  gap: 12px;
+  padding: 13px 0;
+  border-color: var(--settings-edge);
+  color: var(--abs-white);
+}
+.zyon-absol-shell .settings-layout .setting-row b { color: var(--abs-lime); }
+.zyon-absol-shell .settings-layout .setting-row select { min-height: 36px; }
+.zyon-absol-shell .settings-layout .updates-settings-body { border-color: var(--settings-edge); }
+.workspace-v4 .settings-layout .updates-settings-body :is(p, small) { color: var(--settings-muted); }
+.zyon-absol-shell .settings-layout progress::-webkit-progress-bar { background: #30272e; }
+.zyon-absol-shell .settings-layout progress::-webkit-progress-value { background: var(--abs-lime); }
+
+@media (max-width: 800px) {
+  .workspace-v4.zyon-reimagined .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .workspace-v4.zyon-reimagined.zyon-absol-shell .settings-layout > nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-inline-end: 0 !important;
+    padding: 0;
+  }
+  .zyon-absol-shell .settings-nav-arrow { display: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .zyon-absol-shell .settings-category:not([hidden]) { animation: settings-panel-in 170ms ease-out; }
+  @keyframes settings-panel-in {
+    from { opacity: .65; translate: 0 4px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+}

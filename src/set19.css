@@ -1,0 +1,88 @@
+.zyon-absol-shell .zy-season-live { display: contents; }
+.zyon-absol-shell .zy-season-live[hidden] { display: none; }
+.zy-season-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: fit-content;
+  margin-block: 4px;
+  padding: 2px;
+  background: #191619;
+  border: 1px solid #473942;
+}
+.zy-season-switch button {
+  min-height: 27px;
+  padding: 3px 6px;
+  border: 0;
+  background: transparent;
+  color: #e0d4dc;
+  font: 700 12px var(--abs-font-ui);
+  white-space: nowrap;
+}
+.zy-season-switch button:is(:hover,:focus-visible) { background: #402731; color: white; }
+.zy-season-switch button[aria-pressed="true"] { background: #77223d; color: white; }
+.zy-season-switch button small { display: inline; margin: 0 0 0 2px; color: var(--abs-lime); font-size: 8px; letter-spacing: 0; }
+.zyon-absol-shell .main-shell:has(> .zy-set19-frame:not([hidden])) { grid-template-rows: 62px minmax(0, 1fr) 30px; grid-template-columns: minmax(0, 1fr); }
+.zy-set19-frame { display: block; height: 100%; width: 100%; min-width: 0; min-height: 0; border: 0; background: #141214; }
+.zy-set19-frame[hidden] { display: none; }
+.zy-set19-workspace {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 20px clamp(12px, 2.5vw, 40px);
+  background: #141214;
+  color: var(--abs-white);
+}
+.zy-set19-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0 16px;
+  border-bottom: 1px solid var(--abs-edge);
+}
+.zy-set19-header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.zy-set19-header span { color: var(--abs-lime); font-weight: 700; font-size: 11px; letter-spacing: .08em; }
+.zy-set19-header h1 { margin: 4px 0 0; font: 400 clamp(26px, 3vw, 43px)/1 var(--abs-font-display); text-transform: uppercase; }
+.zy-set19-header button, .zy-set19-plan, .zy-set19-planner-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  color: var(--abs-white);
+  border: 1px solid var(--abs-edge);
+  background: var(--abs-raised);
+}
+.zy-set19-header button:enabled:hover, .zy-set19-plan:hover, .zy-set19-planner-bar button:hover { border-color: var(--abs-crimson); }
+.zy-set19-toolbar, .zy-set19-planner-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0; }
+.zy-set19-toolbar .library-scopes button { display: inline-flex; align-items: center; gap: 6px; }
+.zy-set19-sources { display: flex; flex-wrap: wrap; gap: 12px; color: var(--abs-muted); }
+.zy-set19-sources span { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; }
+.zy-set19-sources img { width: 15px; height: 15px; object-fit: contain; }
+.zy-set19-sources small { color: #f2ca81; }
+.zy-set19-filters { margin-bottom: 12px; }
+.zy-set19-status { padding: 18px 0; color: var(--abs-muted); }
+.zy-set19-list.comp-list { overflow: visible; }
+.zy-set19-workspace .detail-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html:has(.zy-set19-workspace), body:has(.zy-set19-workspace), #root:has(.zy-set19-workspace) { height: 100%; overflow: hidden; }
+.workspace-v4.zyon-reimagined.zy-set19-workspace { height: 100%; overflow: auto; }
+.zy-set19-workspace .database-page { height: calc(100vh - 155px); }
+
+.zy-set19-workspace .zy-library-art-window {
+  background: radial-gradient(ellipse, #342b31, #161216 78%);
+}
+.zy-set19-workspace .zy-library-art-window > img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  object-position: center;
+  transform: none;
+}
+
+/* Blitz's Set 19 icons have opaque black pixels. Remove the black matte before compositing. */
+.zy-set19-augment-icon {
+  filter: url(#zy-augment-remove-matte);
+}

@@ -113,7 +113,9 @@
 .game-guide.zy-native-reference .overlay-library-scopes button[aria-pressed=true] { border-bottom-color: #2497ff; background: transparent; color: #65b9ff; }
 .game-guide.zy-native-reference .overlay-comp-results { margin: 0; font-size: 12px; color: #aab1bf; white-space: nowrap; }
 .game-guide.zy-native-reference .overlay-comp-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 18px; }
+.overlay-library-sentinel { height: 1px; }
 .game-guide.zy-native-reference .overlay-comp-option { display: block; min-width: 0; margin: 0; padding: 0; border: 1px solid #29313e; border-radius: 12px; background: #0f131b; overflow: hidden; box-shadow: none; }
+.game-guide.zy-native-reference .overlay-comp-option { content-visibility: auto; contain-intrinsic-block-size: auto 245px; }
 .game-guide.zy-native-reference .overlay-selected-card { display: grid; grid-template-columns: 76px minmax(0,1fr); grid-template-rows: auto auto auto auto auto; gap: 8px 14px; min-width: 0; padding: 14px; }
 .zy-native-reference .overlay-card-art { grid-column: 1; grid-row: 1 / 3; position: relative; min-width: 0; min-height: 88px; overflow: hidden; border-radius: 8px; }
 .zy-native-reference .overlay-card-art>img { width: 100%; height: 100%; position: absolute; inset: 0; object-fit: cover; object-position: 53% 27%; }
@@ -345,7 +347,7 @@
   .game-guide.zy-native-reference * { scroll-behavior: auto; transition: none; }
 }
 .zy-native-reference .overlay-card-roster { container-type: inline-size; }
-.game-guide.zy-native-reference .overlay-card-roster .lineup-strip { gap: 3px; min-height: 64px; padding: 12px 0 8px; }
+.game-guide.zy-native-reference .overlay-card-roster .lineup-strip { gap: 3px; min-height: 72px; padding: 20px 0 8px; }
 .game-guide.zy-native-reference .overlay-card-roster .lineup-unit { --portrait-size: min(42px,calc((100cqw - (max(1,var(--roster-count)) - 1) * 3px) / max(1,var(--roster-count)))); position: relative; width: var(--portrait-size); height: var(--portrait-size); flex-basis: var(--portrait-size); }
 .game-guide.zy-native-reference .overlay-card-roster .mini-equipment { position: absolute; top: calc(var(--portrait-size) - 8px); left: 0; right: 0; height: 12px; margin: 0; }
 .game-guide.zy-native-reference .overlay-card-roster .mini-equipment .equipment { gap: 0; }

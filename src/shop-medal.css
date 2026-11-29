@@ -1,61 +1,82 @@
 .shop-medal.shop-badge {
+  --flag-accent: #c1ff46;
+  --flag-edge: #d9ff8d;
+  --flag-face: #24281b;
+  --flag-deep: #121510;
+  --flag-logo-filter: brightness(0) saturate(100%) invert(89%) sepia(84%) saturate(766%) hue-rotate(27deg);
+  --flag-cut: 17%;
+  --flag-shape: polygon(0 0, 100% 0, 100% calc(100% - var(--flag-cut)), calc(100% - var(--flag-cut)) 100%, var(--flag-cut) 100%, 0 calc(100% - var(--flag-cut)));
   display: inline-flex;
   flex: none;
-  align-items: flex-start;
-  justify-content: center;
-  width: var(--shop-tab-width, 28px);
-  height: calc(var(--shop-tab-width, 28px) * 30 / 28);
+  width: var(--shop-tab-width, 30px);
+  height: calc(var(--shop-tab-width, 30px) * .92);
   padding: 0;
   gap: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #fff;
-  filter: none;
   box-shadow: none;
   transform: none;
   animation: none;
   pointer-events: none;
   user-select: none;
 }
+.shop-medal[data-kind="send"] {
+  --flag-accent: #ff638a;
+  --flag-edge: #ffa7bc;
+  --flag-face: #482332;
+  --flag-deep: #221419;
+  --flag-logo-filter: brightness(0) invert(1);
+}
+.shop-medal[data-kind="shared"] {
+  --flag-accent: #c1ff46;
+  --flag-edge: #d9ff8d;
+  --flag-face: #3e2731;
+  --flag-deep: #20151b;
+}
 .shop-medal .tft-banner {
-  --banner-blue: linear-gradient(180deg, #12416a 0%, #195f9a 5%, #2186df 10%, #2497ff 18%, #267fc7 42%, #296796 65%, #2d5675 85%, #2d5270 100%);
-  --banner-purple: linear-gradient(180deg, #442951 0%, #63396f 5%, #824495 10%, #88459d 18%, #784689 42%, #684875 65%, #594a66 85%, #574a64 100%);
-  --banner-border: linear-gradient(180deg, #65b9ff 0%, #68aee4 35%, #729ac6 70%, #738cae 90%, #7c98b7 100%);
-  --banner-fill: var(--banner-blue);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: 100%;
-  box-sizing: border-box;
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: calc(var(--shop-tab-width, var(--medal-size, 28px)) * 2 / 28) solid transparent;
-  border-top: none;
-  border-radius: 0 0 calc(var(--shop-tab-width, var(--medal-size, 28px)) / 8) calc(var(--shop-tab-width, var(--medal-size, 28px)) / 8);
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  background-image: var(--banner-fill), var(--banner-border);
-  box-shadow: inset 0 0 0 1px rgb(0 10 24 / .14), 0 1px 3px rgb(0 0 0 / .65), 0 0 1px rgb(0 0 0 / .85);
+  filter: drop-shadow(0 2px 1px #000c) drop-shadow(0 0 2px #000);
 }
-.shop-medal[data-kind="send"] .tft-banner {
-  --banner-fill: var(--banner-purple);
-  --banner-border: linear-gradient(180deg, #bc8ad1 0%, #ad85bd 35%, #9a7fa9 70%, #8d7a99 90%, #9884a4 100%);
+.shop-medal .tft-banner::before,
+.shop-medal .tft-banner::after,
+.shop-medal .shop-medal-edge {
+  position: absolute;
+  pointer-events: none;
 }
-.shop-medal[data-kind="shared"] .tft-banner {
-  background-image: var(--banner-blue), var(--banner-purple), var(--banner-border);
-  background-size: 50% 100%, 50% 100%, 100% 100%;
-  background-position: left top, right top, center;
-  background-repeat: no-repeat;
-  background-origin: padding-box, padding-box, border-box;
-  background-clip: padding-box, padding-box, border-box;
+.shop-medal .tft-banner::before,
+.shop-medal .tft-banner::after {
+  content: "";
+  z-index: -1;
+  clip-path: var(--flag-shape);
+}
+.shop-medal .tft-banner::before {
+  inset: 0;
+  background: linear-gradient(180deg, var(--flag-accent), var(--flag-edge) 78%);
+}
+.shop-medal .tft-banner::after {
+  inset: 0 1px 1px;
+  background: linear-gradient(180deg, var(--flag-face), var(--flag-deep));
+}
+.shop-medal .shop-medal-edge {
+  inset: 0 16% auto;
+  height: 2px;
+  background: var(--flag-accent);
+}
+.shop-medal[data-kind="shared"] .shop-medal-edge {
+  background: linear-gradient(90deg,#c1ff46 0 50%,#ff638a 50%);
 }
 .shop-medal .shop-medal-logo {
   display: block;
-  width: 82%;
-  height: 82%;
+  width: 68%;
+  height: 70%;
   object-fit: contain;
-  filter: brightness(0) invert(1) drop-shadow(.4px 1px .25px #11161f);
+  filter: var(--flag-logo-filter);
   pointer-events: none;
 }
 .shop-medal.shop-badge.badge-preview,
@@ -70,13 +91,71 @@
   pointer-events: none;
 }
 .native-overlay .shop-medal.shop-badge {
+  --shop-tab-width: clamp(19px, calc(var(--medal-size, 28px) * 1.36), 45px);
   position: absolute;
-  left: var(--shop-tab-offset, calc(var(--medal-size, 28px) * .3));
-  right: auto;
+  left: auto;
+  right: var(--shop-tab-offset, calc(var(--medal-size, 28px) * .3));
   top: var(--shop-tab-top, 2px);
-  width: var(--shop-tab-width, var(--medal-size, 28px));
-  height: calc(var(--shop-tab-width, var(--medal-size, 28px)) * 30 / 28);
   z-index: 2;
   opacity: 1;
   filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .native-overlay .shop-medal .tft-banner {
+    transform-origin: center top;
+    animation: shop-target-arrival 400ms cubic-bezier(.2,.75,.3,1);
+  }
+  .native-overlay .shop-medal-glitch {
+    position: absolute;
+    inset: 15% 16%;
+    pointer-events: none;
+  }
+  .native-overlay .shop-medal-glitch::before,
+  .native-overlay .shop-medal-glitch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    mask: url("/assets/brand/zyontftlogo.png") center / contain no-repeat;
+    animation: shop-target-tear 210ms steps(1,end) both;
+  }
+  .native-overlay .shop-medal-glitch::before {
+    --tear-distance: 3px;
+    --tear-band: inset(15% 0 52%);
+    background: var(--flag-accent);
+  }
+  .native-overlay .shop-medal-glitch::after {
+    --tear-distance: -3px;
+    --tear-band: inset(53% 0 11%);
+    background: #ff8caa;
+    animation-delay: 38ms;
+  }
+  .native-overlay .shop-medal .shop-medal-edge::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(90deg,transparent 34%,#fff 50%,transparent 66%) 125% center / 300% 100% no-repeat;
+    opacity: 0;
+    animation: shop-target-sheen 440ms 90ms ease-out both;
+  }
+}
+@keyframes shop-target-arrival {
+  0% { transform: scale(.94, .76); }
+  22% {
+    transform: scale(1.07, 1.1);
+    filter: drop-shadow(0 2px 1px #000c) drop-shadow(0 0 5px var(--flag-accent));
+  }
+  57%, 100% { transform: none; }
+}
+@keyframes shop-target-tear {
+  0% { opacity: 0; }
+  18% { opacity: .95; clip-path: var(--tear-band); transform: translateX(var(--tear-distance)); }
+  60% { opacity: .65; transform: translateX(calc(var(--tear-distance) * -.55)); }
+  85%, 100% { opacity: 0; }
+}
+@keyframes shop-target-sheen {
+  0% { background-position: 125% center; opacity: 0; }
+  18% { opacity: .58; }
+  100% { background-position: -25% center; opacity: 0; }
 }

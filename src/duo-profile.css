@@ -1,0 +1,216 @@
+.profile-avatar { overflow: hidden; flex: none; }
+.profile-avatar > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.zyon-absol-shell :is(.social-page, .account-profile-page) {
+  padding: 6px clamp(14px, 3vw, 36px) 24px;
+}
+
+.zyon-absol-shell :is(.duo-hub, .account-profile-card) {
+  --duo-edge: #513c47;
+  --duo-muted: #c3b5be;
+  --duo-cut: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+  max-width: 1240px;
+  margin-inline: auto;
+}
+
+.zyon-absol-shell .duo-hub .social-heading {
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  border: 1px solid var(--duo-edge);
+  border-inline-start: 3px solid var(--abs-lime);
+  background: linear-gradient(104deg, #2e3020, #211a20 48%, #221b20);
+}
+
+.zyon-absol-shell .duo-hub .social-heading h2 {
+  color: var(--abs-white);
+  font: 400 clamp(24px, 3vw, 36px)/1.06 var(--abs-font-display);
+  letter-spacing: .01em;
+}
+
+.zyon-absol-shell .duo-hub :is(.social-heading p, .duo-friends-heading p, .duo-friend-state, .duo-friend-card-heading small, .duo-friends-empty p) {
+  color: var(--duo-muted);
+  font-size: 13px;
+}
+
+.zyon-absol-shell .duo-hub .duo-identity {
+  grid-template-columns: minmax(0, 1fr) minmax(210px, auto);
+  margin-bottom: 18px;
+  padding: 13px 16px;
+  gap: 10px 22px;
+  border: 1px solid var(--duo-edge) !important;
+}
+
+.zyon-absol-shell .duo-hub .duo-account {
+  display: flex;
+  padding: 0;
+}
+.zyon-absol-shell .duo-hub .duo-account strong { font-size: 16px; }
+.zyon-absol-shell .duo-hub .duo-account .profile-avatar { width: 46px; height: 46px; }
+.zyon-absol-shell .duo-hub .duo-account .duo-online { display: none; }
+.zyon-absol-shell .duo-hub .duo-friend-code {
+  display: flex;
+  padding: 0 0 0 16px;
+  border-inline-start: 1px solid var(--duo-edge);
+}
+.zyon-absol-shell .duo-hub .duo-friend-code strong { font: 600 14px/1.3 ui-monospace, monospace; }
+.zyon-absol-shell .duo-hub .duo-lobby-grid { display: grid; gap: 16px; align-items: start; }
+.zyon-absol-shell .duo-hub .duo-lobby-grid:has(.duo-inbox) { grid-template-columns: minmax(0, 1fr) minmax(300px, .6fr); }
+.zyon-absol-shell .duo-hub .duo-inbox { grid-column: 2; min-width: 0; }
+.zyon-absol-shell .duo-hub .duo-lobby-grid > .duo-friends { grid-column: 1; grid-row: 1; min-width: 0; margin: 0; }
+.zyon-absol-shell .duo-hub .duo-inbox > section { margin-bottom: 12px; }
+.zyon-absol-shell .duo-hub .duo-inbox .duo-person { flex-wrap: wrap; }
+.zyon-absol-shell .duo-hub .duo-inbox .duo-response-actions { margin-inline-start: auto; }
+.zyon-absol-shell .duo-hub .duo-friend-grid { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 10px; }
+.zyon-absol-shell .duo-hub .duo-friend-card { padding: 14px; border-top: 2px solid #765362 !important; }
+.zyon-absol-shell .duo-hub .duo-friend-card[data-invite="connected"] { border-top-color: var(--abs-lime) !important; }
+.zyon-absol-shell .duo-hub .duo-friend-card .duo-invite-button { clip-path: var(--duo-cut); }
+.zyon-absol-shell .duo-hub .duo-friend-card .duo-invite-button:disabled { color: var(--duo-muted); }
+.zyon-absol-shell .duo-hub .duo-friend-state { margin-block: 12px 9px; }
+.zyon-absol-shell .duo-hub .duo-friend-search { background: #171416; border-color: var(--duo-edge); }
+.zyon-absol-shell .duo-hub .duo-friend-search input { background: transparent !important; border: 0 !important; }
+.zyon-absol-shell .duo-hub .duo-friend-search input::placeholder { color: var(--duo-muted); }
+.zyon-absol-shell .duo-hub .duo-friend-search:focus-within { outline-color: var(--abs-lime); }
+.zyon-absol-shell .duo-hub .duo-friends-empty { border: 1px dashed var(--duo-edge); }
+.social-panel .duo-live-heading > .profile-avatar { margin-inline-end: 10px; }
+.social-panel .duo-live-heading > div { flex: 1; min-width: 0; }
+.zyon-absol-shell .duo-hub .duo-live-plan { padding: 16px; border-top: 2px solid var(--abs-lime) !important; }
+.zyon-absol-shell .duo-hub .duo-live-heading h3 { color: var(--abs-white); font: 400 23px/1.2 var(--abs-font-display); }
+.zyon-absol-shell .duo-hub .duo-plan-pair > article { border-inline-start: 2px solid #9c4865 !important; }
+.zyon-absol-shell .duo-hub .duo-plan-pair > article:first-child { border-inline-start-color: #849d4f !important; }
+
+.zyon-absol-shell .account-profile-card {
+  max-width: 820px;
+  padding: clamp(17px, 3vw, 30px);
+  border-top: 2px solid #9e415c !important;
+}
+.zyon-absol-shell .account-profile-identity { flex-wrap: wrap; }
+.zyon-absol-shell .account-profile-identity > .profile-avatar { width: 60px; height: 60px; font: 700 20px/1 var(--abs-font-ui); }
+.zyon-absol-shell .account-profile-identity h2 { color: var(--abs-white); font: 400 29px/1.2 var(--abs-font-display); }
+.zyon-absol-shell .account-profile-card :is(dt, dd, small, .account-profile-identity p) { color: var(--duo-muted); font-size: 13px; }
+.zyon-absol-shell .profile-editor { margin-top: 18px; padding: 14px 16px; border: 1px solid var(--duo-edge); background: #241c22; }
+.zyon-absol-shell .profile-editor h3 { margin: 0 0 12px; font-size: 16px; color: var(--abs-white); }
+.zyon-absol-shell .profile-photo-tools { display: flex; align-items: center; gap: 13px; }
+.zyon-absol-shell .profile-photo-tools > .profile-avatar { width: 58px; height: 58px; border-radius: 0; color: var(--abs-lime); background: #343b24; }
+.zyon-absol-shell :is(.profile-photo-actions, .profile-editor-actions) { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.zyon-absol-shell .profile-photo-tools small { display: block; margin-top: 5px; }
+.zyon-absol-shell .profile-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-block: 14px; }
+.zyon-absol-shell .profile-editor-fields label { display: grid; align-content: start; gap: 5px; color: var(--abs-white); font-size: 13px; }
+.zyon-absol-shell .profile-editor-fields input { width: 100%; min-width: 0; padding: 8px; background: #151216; color: var(--abs-white); border: 1px solid var(--duo-edge); }
+.zyon-absol-shell .profile-editor-actions { justify-content: flex-end; }
+.zyon-absol-shell :is(.profile-editor button, .profile-edit-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  --chamfer-border: var(--duo-edge);
+  --chamfer-bg: #31252d;
+  color: var(--abs-white);
+  font: 600 12px/1 var(--abs-font-ui);
+}
+.zyon-absol-shell :is(.profile-editor button, .profile-edit-button):hover { --chamfer-border: #ba6d88; }
+.zyon-absol-shell .profile-editor .profile-save { --chamfer-bg: var(--abs-lime); --chamfer-border: var(--abs-lime); color: var(--abs-ground); }
+.zyon-absol-shell .profile-saved { display: flex; align-items: center; gap: 6px; color: var(--abs-lime); }
+
+@container (max-width: 760px) {
+  .zyon-absol-shell .duo-hub .duo-lobby-grid:has(.duo-inbox),
+  .zyon-absol-shell .duo-hub .duo-identity { grid-template-columns: minmax(0, 1fr); }
+  .zyon-absol-shell .duo-hub .duo-inbox { grid-column: 1; }
+  .zyon-absol-shell .duo-hub .duo-lobby-grid > .duo-friends { grid-row: auto; }
+  .zyon-absol-shell .duo-hub .duo-friend-code { border-inline-start: 0; padding: 0; }
+}
+@media (max-width: 620px) {
+  .zyon-absol-shell .profile-editor-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+.zyon-absol-shell .duo-hub button.duo-action {
+  --action-fill: #292126;
+  --action-edge: #654b59;
+  --action-ink: var(--abs-white);
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 7px 12px;
+  gap: 8px;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--action-ink) !important;
+  font: 650 12px/1.2 var(--abs-font-ui);
+  white-space: nowrap;
+}
+
+.zyon-absol-shell .duo-hub button.duo-action::before,
+.zyon-absol-shell .duo-hub button.duo-action::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: var(--duo-cut);
+  background: var(--action-edge);
+  transition: background-color 150ms ease;
+}
+
+.zyon-absol-shell .duo-hub button.duo-action::after {
+  inset: 1px;
+  background: var(--action-fill);
+}
+
+.zyon-absol-shell .duo-hub button.duo-action:hover:not(:disabled) {
+  --action-fill: #3a2832;
+  --action-edge: #ca728e;
+}
+
+.zyon-absol-shell .duo-hub .duo-add-toggle[aria-expanded="false"] {
+  --action-fill: var(--abs-lime);
+  --action-edge: var(--abs-lime);
+  --action-ink: var(--abs-ground);
+}
+
+.zyon-absol-shell .duo-hub button.duo-add-toggle[aria-expanded="false"]:hover:enabled {
+  --action-fill: #d7ff89;
+  --action-edge: #d7ff89;
+}
+
+.zyon-absol-shell .duo-hub .social-heading > .duo-icon-action {
+  width: 36px;
+  padding: 0;
+  --action-ink: var(--abs-lime);
+}
+
+.zyon-absol-shell .duo-hub .social-heading > .duo-icon-action svg {
+  transition: transform 180ms ease;
+}
+
+.zyon-absol-shell .duo-hub .social-heading > .duo-icon-action:hover:not(:disabled) svg {
+  transform: rotate(30deg);
+}
+
+.social-panel .duo-friend-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #c3b5be;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 5px;
+}
+
+.social-panel .duo-friend-presence::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.social-panel .duo-friend-presence[data-presence="online"] { color: var(--abs-lime, #baff46); }
+
+@media (prefers-reduced-motion: reduce) {
+  .zyon-absol-shell .duo-hub button.duo-action::before,
+  .zyon-absol-shell .duo-hub button.duo-action::after,
+  .zyon-absol-shell .duo-hub .social-heading > .duo-icon-action svg { transition: none; }
+}

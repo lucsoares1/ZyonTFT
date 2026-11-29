@@ -1,23 +1,26 @@
 import { TacticalOverview } from "./TacticalOverview";
+import { useContext, useState } from "react";
+import { CompChampionHover } from "./comp-champion-hover";
 import { LevelGuide } from "./LevelGuide";
 import type { LevelContext } from "./level-planner.mjs";
 import { ArrowRight, Coins, ExternalLink } from "lucide-react";
-import { allItems, byId, itemNames, portrait, type Comp } from "./data";
+import { allItems, byId, itemById, itemNames, portrait, type Comp } from "./data";
 import { Items, equipmentFor } from "./TftPanels";
 import { summarizePlan } from "./plan-summary.mjs";
 import { PivotGuide, BuildSwitch, ItemOrder, AugmentGuide } from "./PivotGuide";
 import {CarryBuildStats} from './CompPerformance';
+import {CompGoldSpend} from './CompGoldSpend';
 
 export type GuideTab =
-  "overview" | "items" | "units" | "progression" | "augments";
+  "overview" | "items" | "units" | "progression" | "augments" | "gold";
 export const guideTabs: { id: GuideTab; label: string }[] = [
   { id: "overview", label: "Visão geral" },
   { id: "items", label: "Itens" },
   { id: "units", label: "Unidades" },
   { id: "progression", label: "Progressão" },
+  { id: "gold", label: "Ouro" },
   { id: "augments", label: "Aprimoramentos" },
 ];
-const itemById = Object.fromEntries(allItems.map((item) => [item.id, item]));
 
 export function ComponentNeeds({ comp }: { comp: Comp }) {
   const summary = summarizePlan(comp, byId, allItems);
@@ -58,6 +61,18 @@ export function ItemRecipe({ id }: { id: string }) {
   );
 }
 
+function RouteDisclosure({ comp, context, original }: { comp: Comp; context: LevelContext; original: boolean }) {
+  const [visited, setVisited] = useState(false);
+  return (
+    <details className="zy-route-disclosure" onToggle={event => {
+      if (event.currentTarget.open) setVisited(true);
+    }}>
+      <summary>Consultar roteiro por nível e transições{original ? " do guia original" : ""}</summary>
+      {visited && <PivotGuide comp={comp} context={context} />}
+    </details>
+  );
+}
+
 export function CompGuide({
   comp,
   referenceComp,
@@ -79,6 +94,7 @@ export function CompGuide({
   levelContext: LevelContext;
   onLevelContext: (value: LevelContext) => void;
 }) {
+  const championHover = useContext(CompChampionHover);
   const summary = summarizePlan(comp, byId, allItems);
   const published=comp.pivot?comp:referenceComp?.pivot?referenceComp:undefined;
   const source=comp.source||published?.source;
@@ -91,7 +107,10 @@ export function CompGuide({
     >
       <BuildSwitch comp={comp} builds={builds} onBuild={onBuild} />
       {tab!=='overview'&&published&&published!==comp&&<div className="zy-path-reference">Seu plano tem ajustes de elenco. As recomendações desta aba acompanham esses ajustes.{onRestore&&<button className="zy-source-restore" onClick={onRestore}>Restaurar plano do guia</button>}</div>}
-      {tab === "overview" && <><TacticalOverview comp={comp} referenceComp={published} onRestore={onRestore} context={levelContext}/>{published&&<details className="zy-route-disclosure"><summary>Consultar roteiro por nível e transições{published!==comp?' do guia original':''}</summary><PivotGuide comp={published} context={levelContext}/></details>}</>}
+      {tab === "overview" && <>
+        <TacticalOverview comp={comp} referenceComp={published} onRestore={onRestore} context={levelContext} />
+        {published && <RouteDisclosure comp={published} context={levelContext} original={published !== comp} />}
+      </>}
       {tab === "items" && (
         <div className="guide-items-view">
           <CarryBuildStats comp={comp}/>
@@ -167,7 +186,7 @@ export function CompGuide({
                   .filter((id) => byId[id])
                   .map((id) => (
                     <tr key={id}>
-                      <td>
+                      <td {...championHover?.(id, comp.id)}>
                         <img
                           src={portrait(id)}
                           alt=""
@@ -181,9 +200,13 @@ export function CompGuide({
                       <td>
                         {id === comp.carry ? "Carry principal" : byId[id].role}
                       </td>
-                      <td>{byId[id].traits.join(" · ")}</td>
+                      <td><ul className="guide-unit-traits">
+                        {byId[id].traits.map(trait => <li key={trait}>{trait}</li>)}
+                      </ul></td>
                       <td>
-                        <Items ids={equipmentFor(comp, id)} />
+                        {equipmentFor(comp, id).length > 0
+                          ? <Items ids={equipmentFor(comp, id)} />
+                          : <span className="guide-unit-no-items">—</span>}
                       </td>
                     </tr>
                   ))}
@@ -201,10 +224,11 @@ export function CompGuide({
         />
       )}
       {tab === "augments" && <AugmentGuide comp={comp} />}
+      {tab === "gold" && <CompGoldSpend comp={comp} reference={published}/>}
       <footer className="guide-source">
         <span>
           {published
-            ? "Equipes, trocas e posições finais: PivotTFT. Adaptação e posições intermediárias: Zyon."
+            ? `Equipes e etapas publicadas: ${published.source?.name || "guia original"}. Adaptação e posições ausentes: Zyon.`
             : "Roteiro e posições sugeridos pelo Zyon."}
         </span>
         {source ? (

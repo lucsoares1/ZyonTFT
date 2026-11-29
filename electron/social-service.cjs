@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const path=require('node:path');
-const {createHash}=require('node:crypto');
+const {createHash,randomUUID}=require('node:crypto');
 const {createClient}=require('@supabase/supabase-js');
 const config=require('./cloud-config.json');
 const {pendingSocialNotices}=require('./social-notices.cjs');
@@ -20,6 +20,7 @@ class SocialService {
  constructor({directory,safeStorage,onChange,getLocal,normalizePlan,bootId=null}){
   this.onChange=onChange;this.getLocal=getLocal;this.normalizePlan=normalizePlan;this.epoch=0;
   this.lifecycle=new DuoLifecycle({directory,bootId});this.validatedSession=null;
+  this.presenceId=randomUUID();this.presenceRetryAt=0;
   this.state={configured:Boolean(config.url&&config.publishableKey),status:'connecting',user:null,error:null,...empty()};
   const file=path.join(directory,'online-session.enc'),scope=createHash('sha256').update(config.url).digest('hex').slice(0,12);
   const storage={
@@ -41,13 +42,39 @@ class SocialService {
   this.timer=setInterval(()=>{if(this.state.user){this.forceNextPublish=true;void this.refresh();}},15000);this.timer.unref();
  }
  snapshot(){return {...this.state,notices:pendingSocialNotices(this.state)};}
+ profileWithAvatar(profile){
+  if(!profile)return profile;
+  const avatarUrl=profile.avatar_path
+    ? this.client.storage.from('zyon-avatars').getPublicUrl(profile.avatar_path).data.publicUrl
+    : null;
+  return {...profile,avatarUrl};
+ }
  emit(){if(!this.closed)this.onChange(this.snapshot());}
+ async readSnapshot(){
+  if(this.presenceId&&Date.now()>=this.presenceRetryAt&&!this.signingOut){
+   const pending=this.client.rpc('zyon_social_presence',{p_client_id:this.presenceId,p_active:true}).then(result=>result);
+   this.presencePending=pending;
+   try{
+    const result=await pending;
+    if(result.error?.code!=='PGRST202')return result;
+    this.presenceRetryAt=Date.now()+60000;
+   }finally{this.presencePending=null;}
+  }
+  return this.client.rpc('zyon_social_snapshot');
+ }
+ async stopPresence(){
+  if(!this.presenceId||Date.now()<this.presenceRetryAt)return;
+  try{
+   await this.presencePending;
+   await this.client.rpc('zyon_social_presence',{p_client_id:this.presenceId,p_active:false}).abortSignal(AbortSignal.timeout(1500));
+  }catch{/* The server expires the last heartbeat. */}
+ }
  async refresh(){
   if(!this.state.user||this.closed||this.sessionEnding)return;
   if(this.refreshing){this.refreshAgain=true;return;}
   this.refreshing=true;this.validatedSession=null;const epoch=this.epoch,userId=this.state.user.id;
   try{
-   let {data,error}=await this.client.rpc('zyon_social_snapshot');if(error)throw error;
+   let {data,error}=await this.readSnapshot();if(error)throw error;
    if(epoch!==this.epoch||this.closed||this.sessionEnding)return;
    if(this.lifecycle.reason(userId,data)){
     const sessionId=data.session.id;
@@ -58,7 +85,7 @@ class SocialService {
     if(epoch!==this.epoch||this.closed||this.sessionEnding)return;
     // A partner may have ended it simultaneously. Confirm with a fresh snapshot
     // rather than retrying a non-idempotent leave RPC forever.
-    const refreshed=await this.client.rpc('zyon_social_snapshot');
+    const refreshed=await this.readSnapshot();
     if(refreshed.error)throw refreshed.error;
     if(refreshed.data.session?.id===sessionId)throw ended.error||new Error('Não foi possível encerrar a dupla. Tentando novamente.');
     data=refreshed.data;
@@ -67,7 +94,13 @@ class SocialService {
    this.lifecycle.observe(userId,data);
    this.validatedSession=data.session?.id||null;
    if(data.partnerPlan)data.partnerPlan.payload=this.normalizePlan(data.partnerPlan.payload);
-   this.state={...this.state,...data,status:'online',error:null,refreshedAt:Date.now()};this.emit();
+   const withAvatars=(entries=[])=>entries.map(entry=>({...entry,profile:this.profileWithAvatar(entry.profile)}));
+   this.state={...this.state,...data,
+    profile:data.profile===undefined?this.state.profile:this.profileWithAvatar(data.profile),
+    partner:data.partner===undefined?this.state.partner:this.profileWithAvatar(data.partner),
+    friends:withAvatars(data.friends??this.state.friends),
+    friendRequests:withAvatars(data.friendRequests??this.state.friendRequests),invites:withAvatars(data.invites??this.state.invites),
+    status:'online',error:null,refreshedAt:Date.now()};this.emit();
    if(!this.channel){
     this.channel=this.client.channel('zyon-social-'+this.state.user.id);
     for(const table of ['zyon_friendships','zyon_duo_invites','zyon_duo_sessions','zyon_duo_plans'])this.channel.on('postgres_changes',{event:'*',schema:'public',table},()=>{clearTimeout(this.refreshDelay);this.refreshDelay=setTimeout(()=>this.refresh(),80);});
@@ -106,15 +139,57 @@ class SocialService {
     await this.refresh();return {ok:true};
    }
    if(a.type==='logout'){
-    if(this.state.session)await this.client.rpc('zyon_publish_plan',{duo_id:this.state.session.id,plan:{...this.getLocal(),playing:false}});
-    const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error;return {ok:true};
+    this.signingOut=true;
+    try{
+     if(this.state.session)await this.client.rpc('zyon_publish_plan',{duo_id:this.state.session.id,plan:{...this.getLocal(),playing:false}});
+     await this.stopPresence();
+     const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error;return {ok:true};
+    }finally{this.signingOut=false;}
    }
    if(!this.state.user)throw new Error('Entre na sua conta primeiro.');
+   if(a.type==='updateProfile'){
+    if(this.profileSaving)throw new Error('Aguarde o salvamento do perfil.');
+    this.profileSaving=true;
+    try{return await this.updateProfile(a);}finally{this.profileSaving=false;}
+   }
    const actions={friendRequest:['zyon_friend_request',{code:String(a.code||'').replace(/[^a-z0-9]/gi,'').slice(0,12)}],friendAccept:['zyon_friend_respond',{friendship_id:a.id,accept:true}],friendDecline:['zyon_friend_respond',{friendship_id:a.id,accept:false}],friendRemove:['zyon_friend_remove',{friendship_id:a.id}],invite:['zyon_duo_invite',{friend_id:a.id}],acceptInvite:['zyon_duo_respond',{invite_id:a.id,accept:true}],declineInvite:['zyon_duo_respond',{invite_id:a.id,accept:false}],leave:['zyon_duo_leave',{session_id:this.state.session?.id}]};
    if(a.type==='refresh'){await this.refresh();return {ok:true};}
    const chosen=actions[a.type];if(!chosen)throw new Error('Ação indisponível.');
    const {error}=await this.client.rpc(chosen[0],chosen[1]);if(error)throw error;this.lastSignature=null;await this.refresh();return {ok:true};
   }catch(error){return {error:message(error)};}
+ }
+ async updateProfile(action){
+  const displayName=typeof action.displayName==='string'?action.displayName.trim():'';
+  const handle=typeof action.handle==='string'?action.handle.trim().toLowerCase():'';
+  if([...displayName].length<2||[...displayName].length>32||!(/^[a-z0-9_]{3,20}$/).test(handle))
+   throw new Error('Use um nome de 2 a 32 caracteres e um usuário de 3 a 20 letras, números ou _.');
+  const epoch=this.epoch;
+  const bucket=this.client.storage.from('zyon-avatars');
+  let avatarPath=null;
+  if(action.avatar!==undefined&&action.avatar!==null){
+   const encoded=action.avatar;
+   if(typeof encoded!=='string'||encoded.length>262144||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(encoded))throw new Error('Escolha uma foto válida.');
+   avatarPath=`${this.state.user.id}/${randomUUID()}.jpg`;
+   const {error}=await bucket.upload(avatarPath,Buffer.from(encoded,'base64'),{contentType:'image/jpeg',cacheControl:'3600'});
+   if(error?.message==='Bucket not found')throw new Error('A edição de perfil ainda não está ativada no servidor.');
+   if(error)throw error;
+  }
+  if(epoch!==this.epoch||this.closed)throw new Error('Sua sessão mudou. Abra o perfil novamente.');
+  const {data,error}=await this.client.rpc('zyon_update_profile',{
+   next_name:displayName,next_handle:handle,replace_avatar:action.avatar!==undefined,next_avatar:avatarPath,
+  });
+  if(error){
+   if(avatarPath&&['P0001','23514','PGRST202'].includes(error.code))await bucket.remove([avatarPath]);
+   if(error.code==='PGRST202')throw new Error('A edição de perfil ainda não está ativada no servidor.');
+   throw error;
+  }
+  if(epoch!==this.epoch||this.closed)return {ok:true};
+  const profile=this.profileWithAvatar(data.profile);
+  this.state={...this.state,profile};this.emit();
+  if(action.avatar!==undefined&&data.previous_avatar&&data.previous_avatar!==avatarPath)
+   void bucket.remove([data.previous_avatar]).catch(()=>{});
+  void this.refresh();
+  return {ok:true,profile};
  }
  async shutdown(){
   if(this.sessionEnding)return;this.sessionEnding=true;this.validatedSession=null;

@@ -22,7 +22,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { byId, portrait, splash, type Comp } from "./data";
+import { byId, portrait, splash, useNativeSeason, type Comp } from "./data";
 import { BoardPanel, UnitStrip } from "./TftPanels";
 import { OverlayRoster } from "./OverlayRoster";
 import { currentGold, currentLevel } from "./hud-reading.mjs";
@@ -44,7 +44,7 @@ import {
 } from "./PivotGuide";
 import { pivotSnapshot } from "./data";
 import {augmentCatalog} from './comp-augments.mjs';
-import { plannedBoard } from "./board-preview.mjs";
+import { nextBoardReturn, plannedBoard } from "./board-preview.mjs";
 import {
   costOdds,
   planForLevel,
@@ -137,8 +137,18 @@ export default function GameGuide({launcher=false}:{launcher?:boolean} = {}) {
   useEffect(() => {
     document.body.classList.add("overlay-body");
     document.documentElement.classList.add("overlay-root");
-    window.zyon?.getState().then(setState);
-    return window.zyon?.onState(setState);
+    const accept = (next: any) => {
+      useNativeSeason(next?.previewSeason);
+      setState(next);
+    };
+    window.zyon?.getState().then(accept);
+    const stopState = window.zyon?.onState(accept);
+    const stopGame = window.zyon?.onGame(({ tab }) => {
+      if (typeof tab === "string") setState((previous: any) => previous?.gameSession
+        ? { ...previous, gameSession: { ...previous.gameSession, tab } }
+        : previous);
+    });
+    return () => { stopState?.(); stopGame?.(); };
   }, []);
   if (!state?.gameSession) return null;
   return (
@@ -212,6 +222,9 @@ function LiveGuide({ state }: { state: any }) {
         : null,
     [comp, context],
   );
+  const nextRoute = Object.entries(next?.teams || {}).map(([level, team]) => ({level:Number(level), units:team.ids}));
+  const nextBench = next?.leaving.filter(id => nextBoardReturn(id, next.context.level, nextRoute) !== undefined) || [];
+  const nextDepartures = next?.leaving.filter(id => !nextBench.includes(id)) || [];
   const levelPreview = useMemo(() => comp && plan ? plannedBoard(comp, byId, plan, context.copies) : null,
     [comp, plan, context.copies]);
   const teamPlan = useMemo(() => comp ? teamLevel === null ? plan :
@@ -389,7 +402,7 @@ function LiveGuide({ state }: { state: any }) {
             aria-labelledby={`game-tab-${tab}`}
             ref={scroller}
           >
-            {tab==='comps'?<OverlayComps state={state}/>:tab==='duo'&&duoConnected ? <SocialPanel native gameState={state}/> : !comp || !plan ? (
+            {tab==='comps'?<OverlayComps state={state}/>:tab==='duo'&&duoConnected ? <div className="zy-duo-surface"><SocialPanel native gameState={state}/></div> : !comp || !plan ? (
               <div className="game-empty">
                 <h2>Escolha seu plano</h2>
                 <p>
@@ -413,7 +426,7 @@ function LiveGuide({ state }: { state: any }) {
                     />
                     {publishedComp ? (
                      <>
-                      {publishedComp!==comp&&<p className="game-caption">Roteiro original do guia PivotTFT. Seu plano ajustado continua em Agora e Equipe.</p>}
+                      {publishedComp!==comp&&<p className="game-caption">Roteiro original de {publishedComp.source?.name || "referência"}. Seu plano ajustado continua em Agora e Equipe.</p>}
                       <PivotGuide
                         comp={publishedComp}
                         level={context.level}
@@ -430,7 +443,7 @@ function LiveGuide({ state }: { state: any }) {
                     )}
                   </>
                 )}
-                {tab === "augments" && <><header className="overlay-page-heading"><h2>Aprimoramentos</h2></header><AugmentGuide comp={comp} /></>}
+                {tab === "augments" && <AugmentGuide comp={comp} />}
                 {tab === "now" && (
                   <div className="game-now-layout">
                     <div className="game-now-main">
@@ -558,7 +571,7 @@ function LiveGuide({ state }: { state: any }) {
                         </span>
                       </div>
                       {levelPreview && (
-                        <BoardPanel comp={levelPreview} native />
+                        <BoardPanel comp={levelPreview} native levelView={context.level} levelRoute={Object.entries(plan.teams).map(([level, team]) => ({level:Number(level), units:team.ids}))} />
                       )}
                       <section className="game-next">
                         <h3>
@@ -587,9 +600,10 @@ function LiveGuide({ state }: { state: any }) {
                             ))}
                           </div>
                         )}
-                        {next && next.leaving.length > 0 && (
+                        {nextBench.length > 0 && <p>Guarde no banco: {names(nextBench)}.</p>}
+                        {nextDepartures.length > 0 && (
                           <p>
-                            Saem: {names(next.leaving)}, depois de comprar os
+                            Saem: {names(nextDepartures)}, depois de comprar os
                             substitutos.
                           </p>
                         )}
@@ -636,7 +650,7 @@ function LiveGuide({ state }: { state: any }) {
                           ? "Referência do plano completo; não é a equipe para comprar agora."
                           : `Nível ${viewedLevel} · ${teamPlan.team.slots}/${teamPlan.team.capacity} espaços${teamPlan.team.capacity>viewedLevel?` · +${teamPlan.team.capacity-viewedLevel} da característica`:''}. ${teamLevel === null ? "Equipe sugerida para agora." : "Consulta do plano; o nível no jogo continua automático."}`}
                       </p>
-                      {preview && <BoardPanel comp={preview} native traitProgress />}
+                      {preview && <BoardPanel comp={preview} native traitProgress levelView={finalTeam ? "final" : viewedLevel} levelRoute={[...Object.entries(teamPlan?.teams || {}).map(([level, team]) => ({level:Number(level), units:team.ids})), {level:"final", units:comp.champions}]} />}
                     </div>
                     <div className="game-team-info">
                       <section className="game-section">
@@ -708,9 +722,8 @@ function LiveGuide({ state }: { state: any }) {
                 {tab === "items" && (
                   <>
                     <header className="overlay-page-heading"><h2>Itens</h2><PerformanceSource comp={comp}/></header>
-                    <CarryBuildStats comp={comp}/>
                     <ItemOrder comp={comp} />
-                    <section className="game-section">
+                    <section className="game-section game-transfer-heading">
                       <h2>Equipe agora, transfira depois</h2>
                       <p>
                         Priorize o carry e a linha de frente. Os portadores
@@ -718,7 +731,7 @@ function LiveGuide({ state }: { state: any }) {
                       </p>
                     </section>
                     {plan.transfers.map((t) => (
-                      <section className="game-item-route" key={t.target}>
+                      <section className="game-item-route" key={t.target} data-reserve={!t.holder}>
                         <div className="game-holder">
                           {t.holder ? (
                             <img src={portrait(t.holder)} alt="" />
@@ -729,12 +742,12 @@ function LiveGuide({ state }: { state: any }) {
                             <h3>
                               {t.holder
                                 ? byId[t.holder].name
-                                : "Reserve estes itens"}
+                                : `Reserve para ${byId[t.target].name}`}
                             </h3>
                             <p>
                               {t.holder === t.target
                                 ? "Já é o portador final"
-                                : `Depois: ${byId[t.target].name}`}
+                                : t.holder ? `Transfira para ${byId[t.target].name}` : "Equipe quando o campeão chegar"}
                             </p>
                           </div>
                           {t.holder !== t.target && (
@@ -766,6 +779,7 @@ function LiveGuide({ state }: { state: any }) {
                         equipamentos no planejador do app.
                       </p>
                     )}
+                    <CarryBuildStats comp={comp}/>
                   </>
                 )}
                 {tab === "match" && (

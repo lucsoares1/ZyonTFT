@@ -1,8 +1,10 @@
-import {useState,useEffect,type ReactNode,type FormEvent,type CSSProperties} from 'react';
-import {ArrowRight,Check,Eye,EyeOff,Layers3,LoaderCircle,LogIn,LogOut,Mail,Minus,RefreshCw,ShieldCheck,UserRoundPlus,Users,X} from 'lucide-react';
+import {Fragment,useState,useEffect,type ReactNode,type FormEvent,type CSSProperties} from 'react';
+import {ArrowRight,Check,Eye,EyeOff,Layers3,LoaderCircle,LogIn,LogOut,Mail,Minus,Pencil,RefreshCw,ShieldCheck,UserRoundPlus,Users,X} from 'lucide-react';
 import {BrandMark} from './Brand';
 import {byId,initialComps,portrait,splash} from './data';
 import {useSocial} from './SocialPanel';
+import {ProfileAvatar} from './ProfileAvatar';
+import {ProfileEditor} from './ProfileEditor';
 import {version} from '../package.json';
 
 const showcase=initialComps.find(c=>c.name==='AP Exodia')||initialComps[0];
@@ -20,7 +22,7 @@ export function AccountGate({children}:{children:ReactNode}){
   const result=await window.zyon.socialAction({type:mode,email,password,handle,displayName:name});
   setPassword('');if(result?.error)setError(result.error);else if(result?.message)setNotice(result.message);
  }catch(e){setError(e instanceof Error?e.message:'Não foi possível conectar. Tente novamente.');}finally{setBusy(false);}}
- if(ready)return children;
+ if(social?.user && ready)return <Fragment key={social.user.id}>{children}</Fragment>;
  return <main className={`entry-screen entry-${mode}`}>
   <header className="entry-topbar"><div className="entry-brand"><BrandMark/><span>zyon<small>Seu próximo tabuleiro.</small></span></div><WindowControls/></header>
   <div className="entry-layout">
@@ -51,8 +53,28 @@ export function AccountGate({children}:{children:ReactNode}){
  </main>;
 }
 
-export function AccountProfile({onDuo}:{onDuo:()=>void}){
+export function AccountProfile({onDuo,editOnOpen=false}:{onDuo:()=>void;editOnOpen?:boolean}){
  const s=useSocial(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[copied,setCopied]=useState(false);
+ const [editing,setEditing]=useState(editOnOpen),[saved,setSaved]=useState(false);
  async function logout(){setBusy(true);setError('');try{const r=await window.zyon?.socialAction({type:'logout'});if(r?.error)setError(r.error);}catch{setError('Não foi possível sair. Tente novamente.');}finally{setBusy(false);}}
- return <main className="account-profile-page"><div className="account-profile-card"><div className="account-profile-identity"><span>{s.profile?.display_name?.slice(0,1).toUpperCase()}</span><div><h2>{s.profile?.display_name}</h2><p>@{s.profile?.handle}</p></div><span className="account-profile-state">{s.status==='online'?'Conectado':'Reconectando'}</span></div><dl><div><dt>E-mail</dt><dd>{s.user?.email}</dd></div><div><dt>Código de amigo</dt><dd>{s.profile?.friend_code}<button onClick={()=>navigator.clipboard.writeText(s.profile.friend_code).then(()=>setCopied(true)).catch(()=>setError('Não foi possível copiar o código.'))}>{copied?'Copiado':'Copiar'}</button></dd></div></dl><p>Compartilhe seu código para adicionar amigos e sincronizar seus planos em Duplas Dinâmicas.</p><button className="account-duo-action" onClick={onDuo}><Users size={17}/>Abrir amigos e duplas<ArrowRight size={16}/></button><div className="account-signout"><span>Ao sair, o app e o overlay serão bloqueados até o próximo login.</span><button onClick={logout} disabled={busy}><LogOut size={15}/>{busy?'Saindo…':'Sair da conta'}</button></div>{error&&<p role="alert" className="entry-error">{error}</p>}</div></main>;
+ if(!s?.profile)return <main className="account-profile-page"><p role="status">Carregando perfil…</p></main>;
+ const profile=s.profile;
+ return <main className="account-profile-page">
+   <section className="account-profile-card">
+     <header className="account-profile-identity">
+       <ProfileAvatar name={profile.display_name} url={profile.avatarUrl} />
+       <div><h2>{profile.display_name}</h2><p>@{profile.handle}</p></div>
+       {!editing && <button className="profile-edit-button" onClick={()=>{setSaved(false);setEditing(true);}}><Pencil size={15}/>Editar perfil</button>}
+     </header>
+     {editing && <ProfileEditor key={profile.user_id} profile={profile} onCancel={()=>setEditing(false)} onSaved={()=>{setEditing(false);setSaved(true);}} />}
+     {saved&&<p className="profile-saved" role="status"><Check size={14}/>Perfil atualizado</p>}
+     <dl>
+       <div><dt>E-mail da conta</dt><dd>{s.user?.email}</dd></div>
+       <div><dt>Código de amigo</dt><dd>{profile.friend_code}<button onClick={()=>navigator.clipboard.writeText(profile.friend_code).then(()=>setCopied(true)).catch(()=>setError('Não foi possível copiar o código.'))}>{copied?'Copiado':'Copiar'}</button></dd></div>
+     </dl>
+     <button className="account-duo-action" onClick={onDuo}><Users size={17}/>Abrir amigos e duplas<ArrowRight size={16}/></button>
+     <div className="account-signout"><span>Ao sair, o app e o overlay serão bloqueados até o próximo login.</span><button onClick={logout} disabled={busy}><LogOut size={15}/>{busy?'Saindo…':'Sair da conta'}</button></div>
+     {error&&<p role="alert" className="entry-error">{error}</p>}
+   </section>
+ </main>;
 }

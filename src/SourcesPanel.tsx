@@ -1,5 +1,49 @@
+import { useState } from 'react';
 import {ExternalLink,RotateCw} from 'lucide-react';
+import {BoardPanel} from './TftPanels';
+import type {Comp, PivotLevel} from './data';
+
+const sources = [
+  { name: 'Blitz', url: 'https://blitz.gg/tft/comps', priority:'Principal' },
+  { name: 'MetaTFT', url: 'https://www.metatft.com/comps', priority:'Secundária' },
+  { name: 'PivotTFT', url: 'https://www.pivottft.com/comps/', priority:'Terceira fonte' },
+];
+
+type Opening = NonNullable<PivotLevel['boards']>[number] & { label: string };
+
 export function SourcesPanel({status,busy,onRefresh}:{status:any;busy:boolean;onRefresh:()=>void}){
- const snapshot=status.snapshot,stat=snapshot.comps.find((c:any)=>c.pivot?.statistics)?.pivot.statistics;
- return <main className="sources-panel"><section><h2>Fontes e atualização</h2><p>Builds, rotas, aprimoramentos e estatísticas publicados pelo PivotTFT. O app mantém uma cópia local para consulta offline.</p><dl><div><dt>Catálogo</dt><dd>Set {snapshot.edition.setNumber} · Patch {snapshot.edition.patch}</dd></div><div><dt>Última consulta</dt><dd>{new Date(snapshot.fetchedAt).toLocaleString('pt-BR')}</dd></div>{stat&&<><div><dt>Amostra estatística</dt><dd>{stat.ranks} · Todas as regiões</dd></div><div><dt>Dados publicados em</dt><dd>{new Date(stat.made*1000).toLocaleString('pt-BR')}</dd></div></>}</dl>{(status.error||snapshot.statisticsError)&&<p role="status">{status.error||snapshot.statisticsError}</p>}<button onClick={onRefresh} disabled={busy||!window.zyon}><RotateCw size={15}/>{busy?'Atualizando…':'Atualizar agora'}</button></section><section><h2>Consulte as fontes</h2><a href="https://www.pivottft.com/comps/" target="_blank" rel="noreferrer">Composições e guias<ExternalLink size={14}/></a><a href="https://www.pivottft.com/stats/" target="_blank" rel="noreferrer">Estatísticas PivotTFT<ExternalLink size={14}/></a><p>Estatísticas de conjuntos de itens são do campeão em todas as comps. Tiers dos guias são editoriais; tiers de campeões seguem a classificação estatística pública do Pivot. Ausência de amostra é indicada sem estimar números.</p><p>Os 18 guias da base anterior continuam identificados como Mobalytics. A leitura da loja acontece localmente no seu computador.</p></section></main>;
+  const snapshot = status.snapshot;
+  const early: Opening[] = snapshot.earlyBoards || [];
+  const [selected, setSelected] = useState(-1);
+  const opening = early[selected];
+  const board: Comp | undefined = opening && {
+    id:'opening', name:opening.label, description:'', subtitle:'Blitz', style:'Abertura', color:'#c7aa65',
+    champions:opening.units, carry:opening.units[0], positions:opening.positions, placement:'manual',
+  };
+  return <main className="sources-panel">
+    <section>
+      <h2>Fontes e atualização</h2>
+      <p>Set {snapshot.edition.setNumber}. Os tiers e as estatísticas seguem a fonte e o patch de cada composição.</p>
+      <dl>
+        {sources.map(source => {
+          const info = status.providers?.find((entry:{name:string}) => entry.name === source.name);
+          return <div key={source.name}>
+            <dt><a href={source.url} target="_blank" rel="noreferrer">{source.name}<ExternalLink size={14}/></a></dt>
+            <dd>{source.priority}{info ? ` · ${info.count} builds` : ''}</dd>
+            {info?.fetchedAt && <dd>Consulta em {new Date(info.fetchedAt).toLocaleString('pt-BR')}</dd>}
+            {info?.error && <dd role="status">{info.error}{info.count ? ' Catálogo local disponível.' : ''}</dd>}
+          </div>;
+        })}
+      </dl>
+      <button onClick={onRefresh} disabled={busy||!window.zyon}><RotateCw size={15}/>{busy?'Atualizando…':'Atualizar agora'}</button>
+    </section>
+    {early.length > 0 && <section>
+      <h2>Aberturas Blitz</h2>
+      <label>Equipe inicial <select value={selected} onChange={event=>setSelected(Number(event.target.value))}>
+        <option value={-1}>Escolher tabuleiro</option>
+        {early.map((entry,index)=><option key={index} value={index}>{entry.label}</option>)}
+      </select></label>
+      {board && <BoardPanel comp={board}/>}
+    </section>}
+  </main>;
 }

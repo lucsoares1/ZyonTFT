@@ -55,7 +55,10 @@ const {selectDisplay,displaySignature}=require('./display-selection.cjs');
 const {chooseGuideComposition,guardCompositionPublication,commitPlannerComposition}=require('./guide-selection.cjs');
 const socialNotices=new SocialNoticeTracker();
 const {UpdateService}=require('./update-service.cjs');
-let planTools,socialService,updateService;
+let planTools,socialService,updateService,set19Pin;
+const currentPreviewComp = () => set19Pin?.current(state.social?.user?.id);
+const currentPreviewId = () => set19Pin?.idFor(state.social?.user?.id) || null;
+const previewShopSuppressed = () => set19Pin?.suppressShop(state.social?.user?.id);
 const { champions } = require("../src/generated/catalog.json");
 const championById=Object.fromEntries(champions.map(c=>[c.id,c]));
 const shopModule = import("../src/shop.mjs");
@@ -117,6 +120,8 @@ let lastShopCapture = 0;
 let lastOverlayVisibilityReason = null;
 let quitting = false;
 const devUrl = process.env.ZYON_DEV_URL;
+const { readGraphicsPreferences, writeGraphicsPreferences } = require("./graphics-preferences.cjs");
+const graphicsFile = () => path.join(app.getPath("userData"), "graphics-preferences.json");
 const settingsFile = () =>
   path.join(app.getPath("userData"), "preferences-v1.json");
 // NSIS relaunches through Explorer, which drops test environment variables.
@@ -196,13 +201,14 @@ function stampShop(){
 }
 function broadcast() {
   stampShop();
+  const projected = set19Pin?.project(state) || state;
   for (const window of [mainWindow, overlayWindow, guideWindow, launcherWindow, pinnedWindow])
     if (window && !window.isDestroyed())
-      window.webContents.send("state:update", state);
+      window.webContents.send("state:update", window === mainWindow ? {...state, set19Pinned: currentPreviewId()} : projected);
 }
 function broadcastShop(){
   stampShop();
-  if(overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('shop:update',{slots:state.slots,shopRect:state.shopRect,shopCards:state.shopCards,shopRevision:state.shopRevision,shopLatencyMs:state.shopLatencyMs,shopCapturedAt:state.shopCapturedAt});
+  if(!previewShopSuppressed()&&overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('shop:update',{slots:state.slots,shopRect:state.shopRect,shopCards:state.shopCards,shopRevision:state.shopRevision,shopLatencyMs:state.shopLatencyMs,shopCapturedAt:state.shopCapturedAt});
 }
 function save() {
   if (!state.saved) return;
@@ -213,6 +219,16 @@ function save() {
     fs.writeFileSync(settingsFile(), JSON.stringify(state.saved, null, 2));
   } catch (error) {
     console.error("Preferences:", error.message);
+  }
+}
+function queueSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 250);
+}
+function publishGuideTab() {
+  mainWindow?.webContents.send('game:update',{gameSession:state.gameSession});
+  for (const window of [launcherWindow, guideWindow, pinnedWindow]) {
+    if (window && !window.isDestroyed()) window.webContents.send('game:update',{tab:state.gameSession.tab});
   }
 }
 function applyWorkingPlan(){
@@ -253,7 +269,7 @@ function guideBounds() {
   return currentModuleBounds(state.overlayLayout.activePanel||'comp');
 }
 function currentModuleBounds(panel=null) {
-  return moduleBounds(chosenDisplay().bounds,state.overlayLayout,panel,Math.min(state.rect?.y||0.858,(validLevelRect(state.levelRect)?state.levelRect:defaultLevelRect(state.rect)).y),{summaryChampions:state.guideComp?.champions?.length||0});
+  return moduleBounds(chosenDisplay().bounds,state.overlayLayout,panel,Math.min(state.rect?.y||0.858,(validLevelRect(state.levelRect)?state.levelRect:defaultLevelRect(state.rect)).y),{summaryChampions:(currentPreviewComp() || state.guideComp)?.champions?.length||0});
 }
 let expectedGuideBounds,guideMoveTimer,integratedResizeTimer;
 let currentDisplaySignature;
@@ -265,15 +281,21 @@ function hideItemTooltip(){
 function positionItemTooltip(height=180){
   if(!itemTooltipData||!launcherWindow||launcherWindow.isDestroyed()||!itemTooltipWindow||itemTooltipWindow.isDestroyed())return false;
   const owner=launcherWindow.getBounds(),display=screen.getDisplayMatching(owner).workArea;
-  const bounds=itemTooltipBounds(owner,display,itemTooltipData.x,height);
+  const bounds=itemTooltipBounds(owner,display,itemTooltipData.x,height)
+    ?? (height>300 ? itemTooltipBounds(owner,display,itemTooltipData.x,300) : null);
   if(!bounds){hideItemTooltip();return false;}
   itemTooltipWindow.setBounds(bounds);
   return true;
 }
 function showItemTooltip(action){
   if(!launcherWindow?.isVisible()||typeof action.id!=='string'||!Number.isFinite(action.x))return false;
-  if(!state.guideComp?.champions?.some(id=>(state.guideComp.items?.[id]||[]).includes(action.id)))return false;
-  itemTooltipData={id:action.id,x:Math.max(0,Math.min(launcherWindow.getBounds().width,action.x)),token:++itemTooltipSequence};
+  const comp=(currentPreviewComp() || state.guideComp);
+  const kind=action.kind??'item';
+  if(!comp||state.overlayLayout.summaryCollapsed)return false;
+  if(kind==='champion'){
+    if(!comp.champions.includes(action.id))return false;
+  }else if(kind!=='item'||!comp.champions.some(id=>(comp.items?.[id]||[]).includes(action.id)))return false;
+  itemTooltipData={kind,id:action.id,compId:comp.id,x:Math.max(0,Math.min(launcherWindow.getBounds().width,action.x)),token:++itemTooltipSequence};
   itemTooltipWindow?.hide();
   if(!itemTooltipWindow||itemTooltipWindow.isDestroyed()){
     itemTooltipWindow=new BrowserWindow({width:328,height:220,frame:false,transparent:true,backgroundColor:'#00000000',alwaysOnTop:true,skipTaskbar:true,focusable:false,show:false,hasShadow:false,resizable:false,movable:false,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}});
@@ -313,7 +335,7 @@ function animateIntegratedBounds(reducedMotion=false){
   const window=launcherWindow;
   if(!window||window.isDestroyed()||state.overlayLayout.presentation!=='integrated')return;
   const initial=window.getBounds(),target=currentModuleBounds();
-  const started=performance.now(),duration=reducedMotion?0:260;
+  const started=performance.now(),duration=reducedMotion||state.graphicsPreferences?.graphicsMode==='performance'?0:260;
   function frame(){
     if(quitting||window.isDestroyed()||state.overlayLayout.presentation!=='integrated')return;
     const progress=duration?Math.min(1,(performance.now()-started)/duration):1;
@@ -343,6 +365,12 @@ function updateGame(action) {
   state.gameSession = changeSession(state.gameSession, action);
   if(state.gameSession.matchId&&!state.gameSession.ended&&!state.gameSession.startedAt)state.gameSession.startedAt=Date.now();
   if (state.saved) state.saved.gameSession = state.gameSession;
+  if (action.type === 'tab') {
+    hideItemTooltip();
+    publishGuideTab();
+    queueSave();
+    return state.gameSession;
+  }
   mainWindow?.webContents.send('game:update',{gameSession:state.gameSession});
   socialService?.schedulePublish();
   positionGuide();
@@ -384,18 +412,56 @@ function rememberModulePosition(window, panel) {
   clearTimeout(guideMoveTimer);
   guideMoveTimer=setTimeout(()=>{save();broadcast();},120);
 }
+function trackLauncherPointer(window) {
+  let timer;
+  let inside = false;
+  const sync = () => {
+    const {x, y} = screen.getCursorScreenPoint();
+    const bounds = window.getBounds();
+    const next = x >= bounds.x && x < bounds.x + bounds.width
+      && y >= bounds.y && y < bounds.y + bounds.height;
+    if (next === inside) return;
+    inside = next;
+    window.webContents.send('launcher:pointer', inside);
+  };
+  const stop = () => {
+    clearInterval(timer);
+    timer = undefined;
+  };
+  window.on('show', () => {
+    if (timer) return;
+    sync();
+    // The native drag region consumes hover events before they reach Chromium.
+    timer = setInterval(sync, 80);
+  });
+  window.on('hide', () => {
+    stop();
+    if (!inside) return;
+    inside = false;
+    window.webContents.send('launcher:pointer', false);
+  });
+  window.webContents.on('did-finish-load', () => {
+    if (window.isVisible()) window.webContents.send('launcher:pointer', inside);
+  });
+  window.once('closed', stop);
+}
 function createModuleWindow(view,panel) {
   const bounds=currentModuleBounds(panel);
+  const isLauncher=view==='launcher';
   if(view==='launcher'&&state.overlayLayout.presentation==='integrated')bounds.height=state.guideComp&&!state.overlayLayout.summaryCollapsed?196:42;
   const window=new BrowserWindow({
     ...bounds,
-    frame:false,transparent:false,backgroundColor:'#11161f',alwaysOnTop:true,skipTaskbar:true,
+    frame:false,transparent:isLauncher,backgroundColor:isLauncher?'#00000000':'#11161f',alwaysOnTop:true,skipTaskbar:true,
     focusable:true,show:false,hasShadow:false,resizable:false,movable:true,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}
   });
   window.setAlwaysOnTop(true,'screen-saver');
   window.setContentProtection(false);
   window.setIgnoreMouseEvents(backgroundTest,{forward:true});
+  if(isLauncher){
+    window.on('resize',hideItemTooltip);
+    trackLauncherPointer(window);
+  }
   window.on('move',()=>{
     if(view==='launcher')hideItemTooltip();
     const currentPanel=view==='panel'?state.overlayLayout.pinnedPanel:state.overlayLayout.activePanel;
@@ -421,13 +487,24 @@ function performOverlayAction(action) {
   hideItemTooltip();
   if(action?.type==='openMain'){showMainWindow();return {ok:true};}
   if(!['open','toggle','close','pin','unpin','hidePanels','summaryToggle','details','library','setPresentation'].includes(action?.type))return false;
-  if(action.type==='details'||action.type==='library'){
+  const navigating=action.type==='details'||action.type==='library';
+  const layout=state.overlayLayout;
+  if(navigating){
     state.gameSession=changeSession(state.gameSession,{type:'tab',value:action.type==='library'?'comps':'team'});
     if(state.saved)state.saved.gameSession=state.gameSession;
+    const openCompWindow=layout.presentation==='integrated'
+      ? layout.activePanel==='comp' && launcherWindow
+      : layout.pinnedPanel==='comp' ? pinnedWindow : layout.activePanel==='comp' && guideWindow;
+    if(openCompWindow && !openCompWindow.isDestroyed() && openCompWindow.isVisible()){
+      publishGuideTab();queueSave();
+      return {ok:true,overlayLayout:layout};
+    }
   }
   if(action.type==='hidePanels')lastVisiblePanels={...state.overlayLayout};
   state.overlayLayout=changeOverlayLayout(state.overlayLayout,action);
-  showGuide();save();broadcast();
+  showGuide();
+  if(navigating)queueSave();else save();
+  broadcast();
   return {ok:true,overlayLayout:state.overlayLayout};
 }
 function accountReady(){return Boolean(state.social?.user&&state.social?.profile);}
@@ -449,7 +526,7 @@ function syncOverlayVisibility({ raise = false } = {}) {
   }
   const manualGuide = manualGuideRequested && !quitting && accountReady() && overlayEnabled;
   if (visible) manualGuideRequested = false;
-  syncOverlayWindows([overlayWindow], visible && Boolean(state.pinned||state.shopTargets.buy.length||state.shopTargets.requests.length), { raise });
+  syncOverlayWindows([overlayWindow], visible && !previewShopSuppressed() && Boolean(state.pinned||state.shopTargets.buy.length||state.shopTargets.requests.length), { raise });
   syncOverlayWindows([launcherWindow], visible || manualGuide, { raise });
   if(!visible&&!manualGuide)hideItemTooltip();
   syncOverlayWindows([guideWindow], state.overlayLayout.presentation!=='integrated' && (visible || manualGuide) && Boolean(state.overlayLayout.activePanel), { raise });
@@ -1031,9 +1108,36 @@ function setReader(enabled, { automatic = false } = {}) {
 if (primaryInstance)
   app.whenReady().then(async () => {
     planTools=await import('../src/duo-plans.mjs');
-    const pivotService = require("./pivot-service.cjs").createPivotService(
+    const pivotService = require("./catalog-service.cjs").createCatalogService(
       app.getPath("userData"),
     );
+    const previewCatalog = require("./set19-service.cjs").createSet19Service(app.getPath("userData"));
+    const { mergePartnerChampionStatistics } = await import("../src/partner-catalog.mjs");
+    set19Pin = require("./set19-pin.cjs").createSet19Pin(app.getPath("userData"), mergePartnerChampionStatistics);
+    set19Pin.setCatalog((await previewCatalog.get()).snapshot);
+    function setPreviewPin(id) {
+      const owner = state.social?.user?.id;
+      if (!accountReady() || !set19Pin.update(owner, id)) return {error:"Não foi possível fixar esta composição."};
+      hideItemTooltip();
+      if (id) state.gameSession = changeSession(state.gameSession, {type:"tab", value:"now"});
+      positionGuide();
+      syncOverlayVisibility();
+      broadcast();
+      socialService?.schedulePublish();
+      return {pinned:currentPreviewId()};
+    }
+    ipcMain.handle("catalog:set19", async (event, action) => {
+      if (!mainSender(event) || !accountReady()) return null;
+      const result = action === "get" ? await previewCatalog.get() : await previewCatalog.refresh(action === "manual");
+      const previous = currentPreviewComp();
+      set19Pin.setCatalog(result.snapshot);
+      if (previous !== currentPreviewComp()) { hideItemTooltip(); positionGuide(); syncOverlayVisibility(); broadcast(); }
+      return result;
+    });
+    ipcMain.handle("catalog:set19-pin", (event, id) => {
+      if (!mainSender(event) || (id !== null && typeof id !== "string")) return {error:"Composição inválida."};
+      return setPreviewPin(id);
+    });
     ipcMain.handle("catalog:get", (event) =>
       mainSender(event) ? pivotService.get() : null,
     );
@@ -1051,7 +1155,10 @@ if (primaryInstance)
       if (!build) return false;
       return selectGuideComposition(id);
     });
-    ipcMain.handle('guide:comp',(event,id)=>accountReady()&&panelSender(event)?selectGuideComposition(id,true):false);
+    ipcMain.handle('guide:comp',(event,id)=>{
+      if (!accountReady() || !panelSender(event) || typeof id !== "string") return false;
+      return currentPreviewComp() ? !setPreviewPin(id).error : selectGuideComposition(id,true);
+    });
     startupLog(`Starting ${app.getVersion()}`);
     try {
       const saved = JSON.parse(fs.readFileSync(settingsFile(), "utf8"));
@@ -1065,10 +1172,16 @@ if (primaryInstance)
     } catch {
       /* First launch. */
     }
+    state.graphicsPreferences = readGraphicsPreferences(graphicsFile(), state.saved);
     socialService=new SocialService({directory:app.getPath('userData'),safeStorage,bootId:await readBootId(),
-      getLocal:()=>planTools.sharingPayload(state.guideComp,state.overlayPlans?.[state.pinned],state.gameSession,championById,state.shopTargets),
+      getLocal:()=>{
+        const shareable = !currentPreviewComp() && state.saved?.personalCompOwner === state.social?.user?.id;
+        return planTools.sharingPayload(shareable ? state.guideComp : null, shareable ? state.overlayPlans?.[state.pinned] : null, state.gameSession, championById, shareable ? state.shopTargets : null);
+      },
       normalizePlan:value=>planTools.normalizeSharedPlan(value,championById),
-      onChange:snapshot=>{state.social=snapshot;mainWindow?.webContents.send('social:update',snapshot);
+      onChange:snapshot=>{
+        if (state.social?.user?.id !== snapshot.user?.id) hideItemTooltip();
+        state.social=snapshot;mainWindow?.webContents.send('social:update',snapshot);
         for(const notice of socialNotices.update(snapshot)){
           if(!backgroundTest&&Notification.isSupported()&&(!mainWindow?.isVisible()||mainWindow.isMinimized()||!mainWindow.isFocused())){
             const notification=new Notification({title:notice.kind==='friend'?'Novo pedido de amizade':'Convite para jogar em dupla',body:notice.kind==='friend'?`${notice.name} quer adicionar você no Zyon.`:`${notice.name} convidou você para jogar.`,icon:path.join(__dirname,'icon.png'),silent:true});
@@ -1077,7 +1190,9 @@ if (primaryInstance)
             notification.show();
           }
         }
-        if(!accountReady()){setOverlay(false,{automatic:true});setReader(false,{automatic:true});}
+        if(!accountReady() || state.saved?.personalCompOwner !== snapshot.user.id){
+          setOverlay(false,{automatic:true});setReader(false,{automatic:true});
+        }
         syncOverlayVisibility();broadcast();}
     });
     state.social=socialService.snapshot();
@@ -1150,8 +1265,8 @@ if (primaryInstance)
       mainWindow = null;
       app.quit();
     });
-    ipcMain.handle("state:get", () => ({
-      ...state,
+    ipcMain.handle("state:get", event => ({
+      ...(mainSender(event) ? {...state, set19Pinned: currentPreviewId()} : set19Pin.project(state)),
       overlayVisible: Boolean(launcherWindow?.isVisible()),
       guideInteractive: overlayGate.interacting,
       overlayArmed: overlayEnabled,
@@ -1160,9 +1275,18 @@ if (primaryInstance)
       readerActive: Boolean(readerProcess),
     }));
     ipcMain.handle('social:get',event=>(mainSender(event)||panelSender(event))?socialService.snapshot():null);
+    ipcMain.handle('personal-comps:sync',async(event,owner,changes)=>{
+      if(!mainSender(event)||!accountReady()||state.social.user.id!==owner||!Array.isArray(changes)||changes.length>50)
+        return {error:'Conta indisponível para sincronização.'};
+      try{
+        const {data,error}=await socialService.client.rpc('zyon_sync_personal_comps',{owner_id:owner,changes});
+        if(error||state.social?.user?.id!==owner||!Array.isArray(data))return {error:'Não foi possível sincronizar suas comps.'};
+        return {rows:data};
+      }catch{return {error:'Não foi possível sincronizar suas comps.'};}
+    });
     ipcMain.handle('social:action',(event,action)=>{
       if(!mainSender(event)&&!panelSender(event))return {error:'Janela sem permissão.'};
-      if(['signup','login','logout'].includes(action?.type)&&!mainSender(event))return {error:'Entre na conta pela janela principal do Zyon.'};
+      if(['signup','login','logout','updateProfile'].includes(action?.type)&&!mainSender(event))return {error:'Abra sua conta pela janela principal do Zyon.'};
       if(action?.type==='open'){showMainWindow();mainWindow?.webContents.send('social:open');return {ok:true};}
       return socialService.action(action||{});
     });
@@ -1179,6 +1303,7 @@ if (primaryInstance)
     ipcMain.handle('plan:edit',(event,action)=>{
       if(!accountReady())return {error:'Entre na sua conta para usar o planejador.'};
       if(!mainSender(event)&&!panelSender(event))return {error:'Janela sem permissão.'};
+      if (panelSender(event) && currentPreviewComp()) return {error:"O guia PBE está em modo de consulta."};
       const current=action?.compId===state.pinned;
       if(!current&&(!mainSender(event)||action?.type!=='restore'))return {error:'Escolha uma comp antes de editar.'};
       const base=current?state.baseGuideComp:state.saved?.comps?.find(c=>c.id===action.compId);if(!base)return {error:'Escolha uma comp no aplicativo.'};
@@ -1202,18 +1327,43 @@ if (primaryInstance)
         image: `data:image/png;base64,${fs.readFileSync(process.env.ZYON_FIXTURE_IMAGE).toString("base64")}`,
       };
     });
+    ipcMain.handle("graphics:save", (event, patch) => {
+      if (!mainSender(event) || !patch ||
+          (patch.graphicsMode !== undefined && !["performance", "balanced", "quality"].includes(patch.graphicsMode)) ||
+          (patch.customCursor !== undefined && typeof patch.customCursor !== "boolean")) return null;
+      try {
+        state.graphicsPreferences = writeGraphicsPreferences(graphicsFile(), state.graphicsPreferences, {
+          graphicsMode: patch.graphicsMode ?? state.graphicsPreferences.graphicsMode,
+          customCursor: patch.customCursor ?? state.graphicsPreferences.customCursor,
+        });
+        broadcast();
+        return state.graphicsPreferences;
+      } catch (error) {
+        console.error("Graphics preferences:", error.message);
+        return null;
+      }
+    });
     ipcMain.handle("state:publish", (event, next) => {
       if (!accountReady() || !mainSender(event) || !next || !Array.isArray(next.selected))
         return false;
+      if (next.saved?.personalCompOwner !== state.social.user.id) return false;
       next=guardCompositionPublication(state,next);
       const previousRect = JSON.stringify(state.rect);
       const previousCardRect = JSON.stringify(state.cardRect);
       const previousDisplay = state.displayId;
       const previousLevelRect = JSON.stringify(state.levelRect);
-      const overlayPlans=state.overlayPlans,social=state.social;
+      const incomingComps = new Map(next.saved.comps.map(comp => [comp.id, comp]));
+      const switchedAccount = state.saved?.personalCompOwner && state.saved.personalCompOwner !== next.saved.personalCompOwner;
+      const removedPrivateIds = new Set((state.saved?.comps || [])
+        .filter(comp => comp.style === "Personalizada" && (switchedAccount || incomingComps.get(comp.id)?.style !== "Personalizada"))
+        .map(comp => comp.id));
+      const overlayPlans = Object.fromEntries(Object.entries(state.overlayPlans || {}).filter(([id]) =>
+        incomingComps.has(id) && !removedPrivateIds.has(id)));
+      const social=state.social;
       state = {
         ...state,
         ...next,
+        graphicsPreferences: state.graphicsPreferences,
         cardRect:validRect(next.cardRect)?next.cardRect:null,
         compSelectionRevision:state.compSelectionRevision||0,
         // Live shop detections belong to the native reader. A delayed main
@@ -1263,8 +1413,7 @@ if (primaryInstance)
           previousDisplay !== state.displayId)
       )
         setReader(true);
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(save, 250);
+      queueSave();
       syncOverlayVisibility();
       ensureAutomaticReader();
       broadcast();
@@ -1274,11 +1423,16 @@ if (primaryInstance)
       const tooltipSender=itemTooltipWindow&&!itemTooltipWindow.isDestroyed()&&event.sender===itemTooltipWindow.webContents;
       if(tooltipSender&&action?.type==='get')return itemTooltipData;
       if(tooltipSender&&action?.type==='resize'){
-        if(Number.isFinite(action.height)&&positionItemTooltip(Math.max(80,Math.min(300,action.height))))itemTooltipWindow.showInactive();
+        if(action.token!==itemTooltipData?.token)return false;
+        const maxHeight=itemTooltipData.kind==='item'?440:300;
+        if(Number.isFinite(action.height)&&positionItemTooltip(Math.max(80,Math.min(maxHeight,action.height))))itemTooltipWindow.showInactive();
         return true;
       }
       if(!accountReady()||!launcherWindow||event.sender!==launcherWindow.webContents)return false;
-      if(action?.type==='hide'){hideItemTooltip();return true;}
+      if(action?.type==='hide'){
+        if(itemTooltipData?.kind===(action.kind??'item')&&(!action.id||action.id===itemTooltipData.id))hideItemTooltip();
+        return true;
+      }
       if(action?.type==='show')return showItemTooltip(action);
       return false;
     });
@@ -1287,7 +1441,7 @@ if (primaryInstance)
       return accountReady()&&(mainSender(event)||overlaySender(event))?performOverlayAction(action):false;
     });
     ipcMain.handle('shop:target',(event,action)=>{
-      if(!accountReady()||(!mainSender(event)&&!panelSender(event)))return false;
+      if(!accountReady()||(!mainSender(event)&&!panelSender(event))||panelSender(event)&&currentPreviewComp())return false;
       if(!['buy','requests'].includes(action?.list)||!['set','remove','toggle'].includes(action?.type)||typeof action?.id!=='string'||!Object.hasOwn(championById,action.id)||(action.type==='toggle'&&action.list!=='buy'))return false;
       const inherited=planTools.shoppingWishes(state.guideComp,state.overlayPlans?.[state.pinned],state.gameSession,championById);
       state.shopTargets=editShopTargets(state.shopTargets,action,championById,inherited);
@@ -1300,7 +1454,9 @@ if (primaryInstance)
       if(!accountReady())return false;
       if (!panelSender(event) && !mainSender(event))
         return false;
-      if (action?.compId !== state.pinned) return false;
+      const preview = panelSender(event) ? currentPreviewComp() : null;
+      if (action?.compId !== (preview?.id || state.pinned)) return false;
+      if (preview && !["tab","side","collapse","guide-expand","shop-only"].includes(action?.type)) return false;
       if (["level", "level-mode"].includes(action?.type) && !overlayPreview) return false;
       if (
         ![

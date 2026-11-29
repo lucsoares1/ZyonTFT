@@ -149,14 +149,15 @@ try{
   }
   const beforeDetailHover=await read();
   await guide.locator('.zy-detail-hero .zy-detail-portrait').first().hover();
-  const detailTooltip=guide.locator('.zy-detail-champion-tooltip');
+  const detailTooltip=guide.locator('.comp-champion-popup');
   await detailTooltip.waitFor();
-  assert.match(await detailTooltip.innerText(),/PivotTFT|Guias de comps|Sem conjunto específico/,'Detail hover identifies its evidence');
+  assert.match(await detailTooltip.innerText(),/Conjunto recomendado|Itens dos guias|Sem itens recomendados/,'Detail hover identifies its evidence');
+  assert.ok(await detailTooltip.locator('.comp-champion-popup-art').isVisible(),'Detail hover shows the shared splash art');
   await detailTooltip.hover();await guide.waitForTimeout(220);assert.equal(await detailTooltip.isVisible(),true,'Detail hover permits reading the popup');
   await capture(guide,'comp-champion-hover','comp');
   await guide.keyboard.press('Escape');assert.equal(await detailTooltip.count(),0);
   assert.equal((await read()).overlayLayout.activePanel,'comp','First Escape closes hover, not panel');
-  await guide.locator('.zy-detail-board-inspection .tft-hex.occupied').first().hover();
+  await guide.locator('.zy-detail-positioning .tft-hex.occupied .hex-portrait').first().hover();
   await detailTooltip.waitFor();
   await guide.keyboard.press('Escape');assert.equal(await detailTooltip.count(),0);
   const afterDetailHover=await read();

@@ -1,0 +1,46 @@
+.graphics-presets { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.graphics-presets legend { margin-bottom: 10px; font-weight: 650; }
+.graphics-preset { position: relative; display: grid; align-content: start; gap: 10px; padding: 12px; background: #221c21; border: 1px solid var(--settings-edge); cursor: pointer; }
+.graphics-preset:hover { border-color: #986577; }
+.graphics-preset:has(input:checked) { background: #24281d; border-color: #829b4b; }
+.graphics-preset:has(input:focus-visible) { outline: 2px solid var(--abs-lime); outline-offset: 2px; }
+.graphics-preset > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.graphics-preset-heading { display: flex; align-items: center; gap: 6px; }
+.graphics-preset-heading svg { flex: none; }
+.graphics-preset-heading strong { font: 700 14px/1.2 var(--abs-font-ui); }
+.graphics-preset-check { margin-inline-start: auto; visibility: hidden; color: var(--abs-lime); }
+.graphics-preset:has(input:checked) .graphics-preset-check { visibility: visible; }
+.graphics-preset-details { display: grid; gap: 5px; color: var(--settings-muted); font: 400 12px/1.35 var(--abs-font-ui); }
+.graphics-cursor-option { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 12px; border: 1px solid var(--settings-edge); background: #171516; cursor: pointer; }
+.graphics-cursor-option > span { flex: 1; min-width: 0; }
+.graphics-cursor-option small { display: block; color: var(--settings-muted); }
+.graphics-settings .graphics-cursor-option > input { appearance: none; flex: none; width: 36px; height: 21px; margin: 0; padding: 0; border: 1px solid #79596a; background: #2a2028; position: relative; }
+.graphics-cursor-option > input::before { position: absolute; content: ""; inset: 3px auto 3px 3px; width: 13px; background: var(--settings-muted); }
+.graphics-settings .graphics-cursor-option > input:checked { background: #374321; border-color: #829b4b; }
+.graphics-cursor-option > input:checked::before { left: auto; right: 3px; background: var(--abs-lime); }
+
+.zy-static-grid { background-image: linear-gradient(to right, #e22c4b12 1px, transparent 1px), linear-gradient(to bottom, #e22c4b12 1px, transparent 1px); background-size: 28px 28px; }
+
+:root:not([data-graphics-mode="quality"]) .zy-eyebrow__walker::before,
+:root:is([data-graphics-mode="balanced"], [data-graphics-mode="performance"]) .shop-medal-glitch,
+:root:not([data-graphics-mode="quality"]) .shop-medal-glitch::before,
+:root:is([data-graphics-mode="balanced"], [data-graphics-mode="performance"]) .shop-medal .shop-medal-edge::after,
+:root:not([data-graphics-mode="quality"]) .shop-medal-glitch::after { animation: none !important; }
+:root:not([data-graphics-mode="quality"]) .zy-glitch-text.is-glitching::before,
+:root:not([data-graphics-mode="quality"]) .zy-glitch-text.is-glitching::after { content: none; }
+
+:root[data-graphics-mode="performance"] *,
+:root[data-graphics-mode="performance"] *::before,
+:root[data-graphics-mode="performance"] *::after,
+:root[data-graphics-mode="performance"] ::backdrop {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  scroll-behavior: auto !important;
+}
+:root[data-graphics-mode="performance"] .zyon-absol-shell .tier-section-cards .comp-row > .comp-row-summary { background-image: none; }
+:root[data-graphics-mode="performance"] :is(.unit-stars.gold-stars, .zy-companion .zy-summary-stars)::before { content: none; }
+
+@media (max-width: 760px) {
+  .graphics-presets { grid-template-columns: 1fr; }
+}

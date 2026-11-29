@@ -1,0 +1,191 @@
+.comp-champion-popup {
+  position: fixed;
+  z-index: 110;
+  box-sizing: border-box;
+  width: min(288px, calc(100vw - 20px));
+  padding: 1px;
+  background: linear-gradient(150deg, var(--abs-crimson) 4%, #66434b 31%, #393236 79%);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  color: var(--abs-white);
+  font: 500 14px/1.25 var(--abs-font-ui);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: comp-champion-reveal 150ms ease-out both;
+}
+.comp-champion-popup-body {
+  min-height: 100%;
+  background: var(--abs-ground);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+}
+.comp-champion-popup.is-native {
+  top: 8px;
+  inset-inline: 0;
+  margin-inline: auto;
+  max-height: calc(100dvh - 16px);
+  overflow: hidden;
+}
+.comp-champion-popup.is-native .comp-champion-popup-body { min-height: 0; }
+.comp-champion-popup-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 139px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px;
+  background: var(--abs-raised);
+  overflow: hidden;
+}
+.comp-champion-popup-artwork,
+.comp-champion-popup-artwork img,
+.comp-champion-popup-hero::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.comp-champion-popup-artwork {
+  --art-scale: var(--art-zoom, 1.13);
+  --art-shift: calc(var(--art-target-x, 71%) - var(--art-subject-x, 51%) * var(--art-scale));
+  z-index: -2;
+  transform: translateX(max(calc(100% - 100% * var(--art-scale) - var(--art-right-inset, 0%)), var(--art-shift))) scale(var(--art-scale));
+  transform-origin: left var(--art-origin-y, 35%);
+}
+.comp-champion-popup-artwork img {
+  object-fit: cover;
+  object-position: 50% 33%;
+}
+.comp-champion-popup-hero[data-set="19"] .comp-champion-popup-artwork {
+  transform: none;
+}
+.comp-champion-popup-hero[data-set="19"] .comp-champion-popup-art {
+  object-position: 65% 33%;
+}
+.comp-champion-popup-art {
+  mask-image: linear-gradient(90deg, transparent, #000 29%, #000 87%, var(--art-right-edge, #000));
+}
+.comp-champion-popup-reflection {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  display: var(--art-reflection, none);
+  /* Blur the source and the mirror together so the seam shares their colors. */
+  filter: blur(8px);
+  mask-image: linear-gradient(90deg, transparent 39%, #000 46%, #000 50%, #0009 55%, #0002 62%, transparent 66%);
+}
+.comp-champion-popup-reflection img { width: 50%; }
+.comp-champion-popup-reflection img + img {
+  left: 50%;
+  transform: scaleX(-1);
+}
+/* Horizontal subject positions in the original splash, before the popup crop. */
+.comp-champion-popup-hero:is([data-champion="DA_18_RekSai"], [data-champion="DA_18_KhaZix"]) {
+  --art-subject-x: 39%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_18_Ahri"], [data-champion="DA_18_Lillia"], [data-champion="DA_Draven18"], [data-champion="DA_18_Ezreal"]) {
+  --art-subject-x: 48%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_18_Varus"], [data-champion="DA_18_Ornn"], [data-champion="DA_18_Yunara"], [data-champion="DA_18_Cassiopeia"], [data-champion="DA_Taric18"]) {
+  --art-subject-x: 57%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_Krug18"], [data-champion="DA_18_Hecarim"], [data-champion="DA_18_Yorick"], [data-champion="DA_18_Xayah"]) {
+  --art-subject-x: 64%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_Scuttlecrab18"], [data-champion="DA_18_Teemo"], [data-champion="DA_18_Kobuko"], [data-champion="DA_Cinderling18"]) {
+  --art-subject-x: 71%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_18_Sentry"], [data-champion="DA_18_Alune"], [data-champion="DA_Murkwolf18"], [data-champion="DA_CrimsonRaptor18"], [data-champion="DA_Sentinel18"], [data-champion="DA_18_ElderDragon"]) {
+  --art-subject-x: 76%;
+  --art-zoom: 1.22;
+}
+.comp-champion-popup-hero:is([data-champion="DA_18_Maokai"], [data-champion="DA_18_Rakan"], [data-champion="DA_Gromp18_AP"], [data-champion="DA_Brambleback18"]) {
+  --art-target-x: 67%;
+  --art-zoom: 1.02;
+  --art-origin-y: 0%;
+}
+.comp-champion-popup-hero[data-champion="DA_18_Rakan"] {
+  --art-subject-x: 54%;
+}
+.comp-champion-popup-hero:is([data-champion="DA_Gromp18_AP"], [data-champion="DA_Brambleback18"]) {
+  /* The softened reflection overlaps the right edge of these wider crops. */
+  --art-subject-x: 81%;
+  --art-right-inset: 16%;
+  --art-right-edge: transparent;
+  --art-reflection: block;
+}
+.comp-champion-popup-hero::after {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #100d11f2, #100d1180 45%, transparent 76%),
+    linear-gradient(180deg, #100d1160, transparent 40%, #100d11b8 78%, var(--abs-ground));
+}
+.comp-champion-popup-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.comp-champion-popup-heading h3 {
+  margin: 0;
+  font: 400 24px/1.1 var(--abs-font-display);
+  text-shadow: 0 2px 6px #000;
+}
+.comp-champion-popup-cost {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  background: #f0c777;
+  color: #231a0d;
+  font-weight: 700;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+}
+.comp-champion-popup-traits {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.comp-champion-popup-traits li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px #000;
+}
+.comp-champion-popup-traits img { width: 15px; height: 15px; object-fit: contain; }
+.comp-champion-popup-builds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--abs-lime-soft);
+}
+.comp-champion-popup-builds h4 { margin: 0 0 5px; font-size: 12px; font-weight: 600; }
+.comp-champion-popup-builds > div:first-child h4 { color: var(--abs-lime); }
+.comp-champion-popup-builds p { margin: 0; color: var(--abs-muted); }
+.comp-champion-popup .comp-champion-popup-items { display: flex; gap: 4px; }
+.comp-champion-popup .comp-champion-popup-items img {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 1px solid #68535a;
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+  object-fit: cover;
+}
+.comp-champion-popup .comp-champion-popup-items img:hover { border-color: var(--abs-lime); }
+:is(.zyon-absol-shell,.zy-comp-details) [data-comp-champion-trigger]:focus-visible {
+  outline: 2px solid var(--abs-lime);
+  outline-offset: 2px;
+}
+@keyframes comp-champion-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .comp-champion-popup { animation: none; }
+}

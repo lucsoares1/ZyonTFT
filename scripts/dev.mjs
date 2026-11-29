@@ -21,13 +21,14 @@ for (let i = 0; i < 80; i++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 }
+const devEnv = {
+  ...process.env,
+  ZYON_DEV_URL: "http://127.0.0.1:5199",
+};
+delete devEnv.ELECTRON_RUN_AS_NODE;
 desktop = spawn(electron, ["."], {
   stdio: "inherit",
-  env: {
-    ...process.env,
-    ZYON_DEV_URL: "http://127.0.0.1:5199",
-    ELECTRON_RUN_AS_NODE: "",
-  },
+  env: devEnv,
 });
 const stop = () => {
   vite.kill();

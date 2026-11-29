@@ -16,6 +16,7 @@
     "package:portable": "npm run build && electron-builder --win portable --x64 --publish never",
     "release": "node scripts/release.mjs",
     "release:verify": "node scripts/verify-release.mjs",
+    "data:set19": "node scripts/sync-set19.mjs",
     "data:sync": "node scripts/sync-data.mjs",
     "data:workspace": "node scripts/sync-workspace.mjs",
     "data:portraits": "node scripts/sync-portraits.mjs",
@@ -50,6 +51,10 @@
       "src/generated/pivot.json",
       "src/generated/pivot-registry.json",
       "src/pivot-catalog.mjs",
+      "src/partner-catalog.mjs",
+      "src/generated/partner-catalog.json",
+      "src/generated/set19.json",
+      "src/generated/workspace.json",
       "src/pivot-stats.mjs",
       "src/comp-catalog.mjs",
       "package.json"
@@ -85,6 +90,8 @@
     ]
   },
   "dependencies": {
+    "@fontsource/anton": "^5.3.0",
+    "@fontsource/jost": "^5.3.0",
     "@supabase/supabase-js": "^2.119.0",
     "electron-updater": "6.8.11",
     "tesseract.js": "^6.0.1"

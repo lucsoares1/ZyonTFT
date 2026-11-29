@@ -21,8 +21,9 @@ export function validateComps(
   const units = new Map(catalog.map((c) => [c.id, c]));
   const equipment = new Set(items.map((i) => i.id));
   const ids = new Set();
+  const compId = new RegExp(`^s${Number(set)}-[a-z0-9-]+$`);
   for (const c of comps) {
-    if (!c || !/^s18-[a-z0-9-]+$/.test(c.id) || ids.has(c.id))
+    if (!c || !compId.test(c.id) || ids.has(c.id))
       fail("ID inválido ou duplicado");
     ids.add(c.id);
     if (typeof c.name !== "string" || !c.name.trim() || c.name.length > 100)
@@ -31,6 +32,7 @@ export function validateComps(
       ![
         "Fast 8",
         "Fast 9",
+        "Fast 10",
         "Slow roll · nível 5",
         "Slow roll · nível 6",
         "Slow roll · nível 7",
@@ -119,14 +121,14 @@ export function validateComps(
       }
     }
     if (c.pivot) {
+      const prefix = {PivotTFT:"pivot", Blitz:"blitz", MetaTFT:"meta"}[c.source.name];
       if (
-        !c.id.startsWith("s18-pivot-") ||
-        c.source.name !== "PivotTFT" ||
+        !prefix || !c.id.startsWith(`s${set}-${prefix}-`) ||
         !Array.isArray(c.pivot.levels) ||
         c.pivot.levels.length > 10
       )
         fail(`${c.id}: guia Pivot inválido`);
-      let previous = 2;
+      let previous = prefix === "pivot" ? 2 : 1;
       for (const step of c.pivot.levels) {
         if (
           !Number.isInteger(step.level) ||
@@ -148,6 +150,13 @@ export function validateComps(
         for (const s of [...step.swaps, ...step.variants.flat()])
           if (!units.has(s.championId) || !units.has(s.replaces))
             fail(`${c.id}: substituição inválida`);
+        if (step.boards !== undefined && (!Array.isArray(step.boards) || step.boards.length > 4 ||
+          step.boards.some(board => !Array.isArray(board?.units) || !board.units.length ||
+            board.units.length > 12 || new Set(board.units).size !== board.units.length ||
+            board.units.some(id => !units.has(id)) || !board.positions ||
+            Object.entries(board.positions).some(([id, cell]) => !board.units.includes(id) || !Number.isInteger(cell) || cell < 0 || cell > 27) ||
+            new Set(Object.values(board.positions)).size !== Object.keys(board.positions).length)))
+          fail(`${c.id}: tabuleiro publicado inválido`);
       }
       if (c.pivot.itemOrder.some((id) => !equipment.has(id)))
         fail(`${c.id}: ordem de itens inválida`);

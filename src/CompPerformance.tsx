@@ -1,3 +1,4 @@
+import { augmentIcon, dataset } from "./data";
 import { useContext } from "react";
 import { ExternalLink, Sparkles } from "lucide-react";
 import {
@@ -25,24 +26,25 @@ export function PerformanceNumbers({ value }: { value: Performance }) {
         <dd>{decimal(value.average)}</dd>
       </div>
       {value.pickRate !== undefined && (
-        <div data-metric="pick" title="Participação nos tabuleiros da amostra Emerald+.">
+        <div data-metric="pick" title="Participação nos tabuleiros da amostra.">
           <dt>Escolha</dt>
           <dd>{percent(value.pickRate)}</dd>
         </div>
       )}
-      <div data-metric="win" title="Partidas encerradas em primeiro lugar.">
+      {value.winRate !== undefined && <div data-metric="win" title="Partidas encerradas em primeiro lugar.">
         <dt>1º lugar</dt>
         <dd>{percent(value.winRate)}</dd>
-      </div>
-      <div data-metric="top4" title="Partidas encerradas entre os quatro primeiros.">
+      </div>}
+      {value.top4 !== undefined && <div data-metric="top4" title="Partidas encerradas entre os quatro primeiros.">
         <dt>Top 4</dt>
         <dd>{percent(value.top4)}</dd>
-      </div>
+      </div>}
     </dl>
   );
 }
 export function CompPerformance({ comp }: { comp: Comp }) {
   const s = comp.style !== "Personalizada" ? comp.pivot?.statistics : undefined;
+  const source = comp.source?.name || "PivotTFT";
   if (!s?.performance)
     return (
       <span className="performance-missing">
@@ -54,11 +56,11 @@ export function CompPerformance({ comp }: { comp: Comp }) {
   return (
     <div
       className="comp-performance"
-      title={`PivotTFT · ${s.ranks} · Patch ${s.patch} · ${s.performance.games.toLocaleString("pt-BR")} partidas · Amostra de ${new Date(s.made * 1000).toLocaleString("pt-BR")}`}
+      title={`${source} · ${s.ranks} · Patch ${s.patch} · ${s.performance.games.toLocaleString("pt-BR")} partidas · Amostra de ${new Date(s.made * 1000).toLocaleString("pt-BR")}`}
     >
       <PerformanceNumbers value={s.performance} />
       <span className="performance-sample">
-        <b>PivotTFT · {s.ranks}</b>
+        <b>{source} · {s.ranks}</b>
         {s.performance.games.toLocaleString("pt-BR")} partidas
       </span>
     </div>
@@ -68,7 +70,7 @@ export function PerformanceSource({ comp }: { comp: Comp }) {
   const statistics = comp.style !== "Personalizada" ? comp.pivot?.statistics : undefined;
   if (!statistics?.performance) return null;
   return <span className="zy-performance-source" title={`Patch ${statistics.patch} · Amostra de ${new Date(statistics.made * 1000).toLocaleString("pt-BR")}`}>
-    PivotTFT · {statistics.ranks} · {statistics.performance.games.toLocaleString("pt-BR")} partidas
+    {comp.source?.name || "PivotTFT"} · {statistics.ranks} · {statistics.performance.games.toLocaleString("pt-BR")} partidas
   </span>;
 }
 export function CompactAugments({
@@ -99,7 +101,7 @@ export function CompactAugments({
           title={`${allAugments[id].name}${guide.adapted ? " · Guia-base" : ""}`}
         >
           {allAugments[id].icon ? (
-            <img src={`./assets/augments/${id}.png`} alt="" draggable={false} />
+            <img className={dataset.set === 19 ? "zy-set19-augment-icon" : undefined} src={augmentIcon(id)} alt="" draggable={false} />
           ) : (
             <Sparkles size={18} aria-hidden="true" />
           )}

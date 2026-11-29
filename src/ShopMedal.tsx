@@ -8,7 +8,9 @@ export function ShopMedal({ label, kind = "core", preview = false, priority = 0 
   return (
     <span className={`shop-badge shop-medal ${preview ? "badge-preview" : ""}`} data-kind={kind} data-priority={priority} role="img" aria-label={`Zyon: ${label}`}>
       <span className="tft-banner" aria-hidden="true">
+        <span className="shop-medal-edge" />
         <img className="shop-medal-logo" src="./assets/brand/zyontftlogo.png" alt="" draggable={false}/>
+        <span className="shop-medal-glitch" />
       </span>
     </span>
   );

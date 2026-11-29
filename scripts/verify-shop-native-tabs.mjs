@@ -43,8 +43,14 @@ try{
   if(!medal)return{kind:slot.dataset.kind,marked:false};
   const rect=medal.getBoundingClientRect(),style=getComputedStyle(medal),ancestors=[];
   for(let node=medal;node;node=node.parentElement)ancestors.push({opacity:getComputedStyle(node).opacity,pointerEvents:getComputedStyle(node).pointerEvents});
-  const banner=getComputedStyle(medal.querySelector('.tft-banner'));
-  const relief={shadow:banner.boxShadow,borderTop:banner.borderTopWidth,borderLeft:banner.borderLeftWidth,radius:banner.borderBottomLeftRadius,background:banner.backgroundImage,clip:banner.backgroundClip};
+  const banner=medal.querySelector('.tft-banner');
+  const relief={
+   shape:getComputedStyle(banner,'::before').clipPath,
+   fill:getComputedStyle(banner.querySelector('.shop-medal-edge')).background,
+   glitch:getComputedStyle(banner.querySelector('.shop-medal-glitch'),'::before').animationName,
+   sheen:getComputedStyle(banner.querySelector('.shop-medal-edge'),'::after').animationName,
+   animation:getComputedStyle(banner).animationName,
+  };
   return{kind:slot.dataset.kind,marked:true,text:medal.textContent,caption:!!medal.querySelector('.shop-medal-caption'),relief,ancestors,box:{x:rect.x,y:rect.y,width:rect.width,height:rect.height},card:{x:card.x,y:card.y,width:card.width,height:card.height},pointerEvents:style.pointerEvents};
  }));
  assert.equal(proof.length,5);
@@ -53,19 +59,22 @@ try{
  for(const item of proof.filter(item=>item.marked)){
   assert.equal(item.text,'');assert.equal(item.caption,false);assert.equal(item.pointerEvents,'none');
   assert.ok(item.ancestors.every(node=>node.opacity==='1'),'No ancestor fades the solid tab');
-  assert.ok(item.box.x>=item.card.x+6&&item.box.x<=item.card.x+12,'Move tab left to the first native badge lane');
-  assert.ok(item.box.x+item.box.width<item.card.x+item.card.width*.4,'Do not cover center cost ornament');
+  const rightGap=item.card.x+item.card.width-item.box.x-item.box.width;
+  assert.ok(rightGap>=6&&rightGap<=12,'Keep the tab inset from the right card edge');
+  assert.ok(item.box.x>item.card.x+item.card.width*.6,'Do not cover center cost ornament');
   assert.ok(item.box.y>=item.card.y+1,'Keep original top border visible');
-  assert.ok(item.box.y+item.box.height<item.card.y+item.card.height*.3,'Do not cover traits, name or lower cost');
-  assert.equal(item.relief.borderTop,'0px','No upper rim');
-  assert.ok(parseFloat(item.relief.borderLeft)>=1,'Native-like side bevel is present');
-  assert.ok(item.relief.shadow.includes('inset')&&item.relief.shadow.includes('1px 3px'),'Provided bevel and offset shadow');
-  assert.ok(item.relief.clip.includes('padding-box')&&item.relief.clip.includes('border-box'));
-  assert.ok(Math.abs(item.box.height/item.box.width-30/28)<.01,'Native 28 by 30 proportions');
+  assert.ok(item.box.y+item.box.height<item.card.y+item.card.height*.32,'Keep the tab above traits and name');
+  assert.equal(item.relief.shape,'polygon(0px 0px, 100% 0px, 100% 83%, 83% 100%, 17% 100%, 0px 83%)','Symmetrical lower chamfers');
+  assert.equal(item.relief.animation,'shop-target-arrival');
+  assert.equal(item.relief.glitch,'shop-target-tear');
+  assert.equal(item.relief.sheen,'shop-target-sheen');
+  assert.ok(Math.abs(item.box.height/item.box.width-.92)<.015,'Shorter, wider profile');
  }
- assert.ok(proof[0].relief.background.includes('rgb(36, 151, 255)'),'Zyon blue');
- assert.ok(proof[1].relief.background.includes('rgb(136, 69, 157)'),'Partner purple remains distinct');
- assert.ok(proof[2].relief.background.includes('rgb(36, 151, 255)')&&proof[2].relief.background.includes('rgb(136, 69, 157)'),'Both owners share a split banner');
+ assert.ok(proof[0].relief.fill.includes('rgb(193, 255, 70)'),'Lime personal target');
+ assert.ok(proof[1].relief.fill.includes('rgb(255, 99, 138)'),'Crimson partner target');
+ assert.ok(proof[2].relief.fill.includes('rgb(193, 255, 70)')&&proof[2].relief.fill.includes('rgb(255, 99, 138)'),'Shared target uses both colors');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await page.locator('.tft-banner').first().evaluate(node=>getComputedStyle(node).animationName),'none');
  assert.deepEqual(errors,[]);
  await page.screenshot({path:path.join(output,'shop-native-tabs.png')});
  await page.screenshot({path:path.join(output,'shop-native-tabs-detail.png'),clip:{x:430,y:905,width:1035,height:175}});

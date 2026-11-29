@@ -1,5 +1,6 @@
+import { augmentIcon, dataset } from "./data";
 import { createContext, useContext, useEffect, useState } from "react";
-import { ExternalLink, ShieldCheck, Search, Sparkles } from "lucide-react";
+import { ExternalLink, ShieldCheck, Search, Sparkles, Timer } from "lucide-react";
 import {
   allAugments,
   allItems,
@@ -12,7 +13,7 @@ import {
 } from "./data";
 import { summarizePlan } from "./plan-summary.mjs";
 import { BoardPanel, Items, UnitStrip } from "./TftPanels";
-import { publishedBoard } from "./board-preview.mjs";
+import { boardPositionCaption, nextBoardReturn, publishedBoard, publishedLevelRoute } from "./board-preview.mjs";
 import { costOdds, teamSlots, type LevelContext } from "./level-planner.mjs";
 import { CompTierBadge } from "./CompTier";
 import {augmentCatalog,compAugments} from './comp-augments.mjs';
@@ -54,7 +55,7 @@ export function ItemOrder({ comp }: { comp: Comp }) {
       <ol>
         {comp.pivot.itemOrder.map((id, i) => (
           <li key={`${id}-${i}`}>
-            <b>{i + 1}</b>
+            <b>{String(i + 1).padStart(2, "0")}</b>
             <Items ids={[id]} />
             <span>{itemNames[id]}</span>
           </li>
@@ -75,7 +76,11 @@ export function AugmentGuide({ comp }: { comp: Comp }) {
   const recommended:string[]=guide.ids;
   useEffect(()=>{setQuery('');setTier('all');},[comp.id,guide.source?.id]);
   const currentTiers = useContext(PivotTiersContext);
-  const tiers = new Map(currentTiers.augments.map((a) => [a.id, a.tier]));
+  const tiers = new Map(guide.source?.provider === "PivotTFT" ? currentTiers.augments.map((a) => [a.id, a.tier]) : []);
+  const availableTiers = [...new Set(recommended.flatMap(id => {
+    const value = tiers.get(id);
+    return value ? [value] : [];
+  }))].sort((a, b) => a === 'S' ? -1 : b === 'S' ? 1 : a.localeCompare(b));
   const shown=recommended.filter(id=>(tier==="all"||tiers.get(id)===tier)&&
     (allAugments[id]?.name||id).toLocaleLowerCase("pt-BR").includes(query.toLocaleLowerCase("pt-BR")));
   const focus: Record<string, string> = {
@@ -87,14 +92,22 @@ export function AugmentGuide({ comp }: { comp: Comp }) {
     reroll: "Cópias e rolagens",
   };
   return (
-    <section className="pivot-augments">
-      <h3>Aprimoramentos para esta build</h3>
-      <p>{guide.adapted?<>Referência de <strong>{guide.source?.name}</strong> para seu plano adaptado. Compare com as peças e itens que você mudou.</>:<>Escolhas para <strong>{comp.name}</strong>. Compare com suas peças e itens antes de escolher.</>}</p>
-      {guide.source?.url&&<a className="augment-guide-source" href={guide.source.url} target="_blank" rel="noreferrer">PivotTFT · Patch {guide.source.patch}<ExternalLink size={12}/></a>}
+    <section className="pivot-augments zy-augment-guide">
+      <header className="zy-augment-heading">
+        <div>
+          <h3>Aprimoramentos para esta build</h3>
+          <p>{guide.adapted ? <>Guia original de <strong>{guide.source?.name}</strong> para o seu plano adaptado.</> : comp.name}</p>
+        </div>
+        {guide.source?.url && <a className="augment-guide-source" href={guide.source.url} target="_blank" rel="noreferrer">{guide.source.provider} · Patch {guide.source.patch}<ExternalLink size={12}/></a>}
+      </header>
       <div className="augment-focus">{guide.focus.map(f=><span key={f}><Sparkles size={12}/>{focus[f]||f}</span>)}</div>
       {recommended.length>0 && <div className="augment-toolbar">
-        <label className="search-field"><Search size={15}/><input aria-label="Buscar aprimoramento da comp" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Encontre um aprimoramento"/></label>
-        <select aria-label="Tier de aprimoramento da comp" value={tier} onChange={e=>setTier(e.target.value)}><option value="all">Todos os tiers</option>{[...new Set(recommended.map(id=>tiers.get(id)).filter(Boolean))].map(t=><option key={t} value={t}>Tier {t}</option>)}</select>
+        <label className="zy-augment-search"><Search size={15}/><input aria-label="Buscar aprimoramento da comp" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Encontre um aprimoramento"/></label>
+        {availableTiers.length > 0 && <div className="zy-augment-tiers" role="group" aria-label="Tier de aprimoramento da comp">
+          <button type="button" aria-pressed={tier === "all"} onClick={() => setTier("all")}>Todos</button>
+          {availableTiers.map(value => <button key={value} type="button" aria-label={`Tier ${value}`}
+            aria-pressed={tier === value} onClick={() => setTier(value)}>{value}</button>)}
+        </div>}
       </div>}
       <div className="pivot-augment-list">
         {shown.map((id) => {
@@ -102,20 +115,16 @@ export function AugmentGuide({ comp }: { comp: Comp }) {
           return (
             <div key={id}>
               {a?.icon ? (
-                <img src={`./assets/augments/${id}.png`} alt="" />
+                <img className={dataset.set === 19 ? "zy-set19-augment-icon" : undefined} src={augmentIcon(id)} alt="" />
               ) : (
                 <ShieldCheck size={28} />
               )}
               <span>
                 <strong>{a?.name || id}</strong>
-                <small>
-                  {a?.unresolved
-                    ? "Nome da fonte; sem correspondência no catálogo Riot"
-                    : guide.adapted?"Recomendado no guia-base":"Recomendado para esta build"}
-                </small>
+                {a?.unresolved && <small>Nome publicado pela fonte</small>}
               </span>
               {tiers.get(id) && (
-                <b title="Tier editorial do PivotTFT">{tiers.get(id)}</b>
+                <b data-tier={tiers.get(id)} title="Tier editorial do PivotTFT">{tiers.get(id)}</b>
               )}
             </div>
           );
@@ -123,7 +132,7 @@ export function AugmentGuide({ comp }: { comp: Comp }) {
       </div>
       {!!recommended.length&&!shown.length&&<p>Nenhum aprimoramento corresponde à busca. <button className="game-text-action" onClick={()=>{setQuery("");setTier("all");}}>Limpar filtros</button></p>}
       {!recommended.length && (
-          <p>{guide.source?'O guia desta build não publicou recomendações de aprimoramentos.':'Esta composição não tem um guia do PivotTFT vinculado. Planos criados a partir de uma build mantêm as recomendações da origem.'}</p>
+          <p>{guide.source?'O guia desta build não publicou recomendações de aprimoramentos.':'Esta composição não tem um guia publicado vinculado.'}</p>
       )}
     </section>
   );
@@ -140,8 +149,10 @@ function StepDetails({
   live?: boolean;
 }) {
   const entering = step.units.filter((id) => !previous?.units.includes(id));
-  const leaving =
-    previous?.units.filter((id) => !step.units.includes(id)) || [];
+  const departures = previous?.units.filter(id => !step.units.includes(id)) || [];
+  const route = publishedLevelRoute(comp);
+  const bench = departures.filter(id => nextBoardReturn(id, step.level, route) !== undefined);
+  const leaving = departures.filter(id => !bench.includes(id));
   const scarce = step.units.filter(
     (id) => byId[id].cost >= 4 && step.level < (byId[id].cost === 5 ? 9 : 8),
   );
@@ -168,6 +179,7 @@ function StepDetails({
         <p>
           <b>Entram</b> {names(entering) || "Mantenha a equipe."}
         </p>
+        {!!bench.length && <p><Timer size={13} aria-hidden="true" /> <b>Guarde no banco</b> {names(bench)}</p>}
         {!!leaving.length && (
           <p>
             <b>Saem</b> {names(leaving)}
@@ -238,6 +250,8 @@ export function PivotGuide({
   wide?: boolean;
   context?: Partial<LevelContext>;
 }) {
+  const overlayRoute = compact && wide;
+  const liveLevel = Math.max(3, level);
   const [selected, setSelected] = useState<number | "final">(
     compact ? Math.max(3, level) : "final",
   );
@@ -254,7 +268,8 @@ export function PivotGuide({
   const previous = step
     ? guide.levels.filter((s) => s.level < step.level).at(-1)
     : undefined;
-  const preview = step ? publishedBoard(comp, byId, {level:step.level,units:step.units,context}) : comp;
+  const preview = step ? publishedBoard(comp, byId, {level:step.level,units:step.units,positions:step.boards?.[0]?.positions,context}) : comp;
+  const levelRoute = publishedLevelRoute(comp);
   const needsEmblem = [
     ...new Set(
       Object.values(comp.items || {})
@@ -282,10 +297,11 @@ export function PivotGuide({
   );
   return (
     <div
-      className={`pivot-guide ${compact ? "pivot-compact" : ""} ${wide ? "pivot-wide" : ""}`}
+      className={`pivot-guide ${compact ? "pivot-compact" : ""} ${wide ? "pivot-wide" : ""}${overlayRoute ? " zy-overlay-route" : ""}`}
     >
       <div className="pivot-route-main">
-        <nav className="pivot-levels" aria-label="Equipe do roteiro">
+        {overlayRoute && <header className="zy-transition-heading"><h2>Roteiro da comp</h2></header>}
+        <nav className={overlayRoute ? "pivot-levels zy-transition-levels" : "pivot-levels"} aria-label="Equipe do roteiro">
           <button
             aria-pressed={selected === "final"}
             onClick={() => setSelected("final")}
@@ -299,29 +315,27 @@ export function PivotGuide({
               onClick={() => setSelected(s.level)}
             >
               {s.level}
+              {overlayRoute && s.stage && <small>{s.stage}</small>}
             </button>
           ))}
         </nav>
         {compact && (
-          <p className="pivot-live-caption">
-            Nível atual: {level}.{" "}
-            {selected !== "final" && step?.level === Math.max(3, level)
-              ? "Roteiro acompanha o nível da partida."
-              : "Consultando outra etapa."}
-            {level === 2
-              ? " No nível 2, use duas peças da abertura e guarde a terceira."
-              : ""}
-          </p>
+          <div className="pivot-live-caption" role="status">
+            <span>Nível na partida: {level}</span>
+            {overlayRoute && selected !== liveLevel
+              ? <button type="button" onClick={() => setSelected(liveLevel)}>Voltar ao nível da partida</button>
+              : <span>{selected === liveLevel ? "Acompanhando a partida" : "Consultando outra etapa"}</span>}
+            {level === 2 && <span>Use duas peças da abertura e guarde a terceira.</span>}
+          </div>
         )}
         {(!compact || wide) && (
-          <>
-            <BoardPanel comp={preview} native={compact} />
+          <div className={overlayRoute ? "zy-transition-board" : undefined}>
+            {overlayRoute && <h4>{step ? `Posicionamento · nível ${step.level}` : 'Posicionamento final'}</h4>}
+            <BoardPanel comp={preview} native={compact} levelView={step?.level ?? "final"} levelRoute={levelRoute} />
             <p className="pivot-position-caption">
-              {step
-                ? "Equipe e alternativas: PivotTFT. Posições desta etapa: sugestão Zyon."
-                : "Posicionamento final: PivotTFT."}
+              {boardPositionCaption(comp, step ? {units:step.units, positions:step.boards?.[0]?.positions || {}} : undefined)}
             </p>
-          </>
+          </div>
         )}
         {!wide && routeDetails}
         {compact && !wide && (
@@ -330,7 +344,7 @@ export function PivotGuide({
               Ver posicionamento{" "}
               {step ? "sugerido para esta etapa" : "final da fonte"}
             </summary>
-            <BoardPanel comp={preview} native />
+            <BoardPanel comp={preview} native levelView={step?.level ?? "final"} levelRoute={levelRoute} />
           </details>
         )}
         {!compact && (
@@ -392,7 +406,7 @@ export function PivotGuide({
           )}
         </section>
         {!!needsEmblem.length && (
-          <section>
+          <section className="pivot-final-emblems">
             <h3>Emblemas da equipe final</h3>
             <Items ids={needsEmblem} />
             <p>
@@ -429,7 +443,7 @@ export function PivotGuide({
           </section>
         )}
         <a href={comp.source?.url} target="_blank" rel="noreferrer">
-          Guia completo no PivotTFT <ExternalLink size={12} />
+          Consultar {comp.source?.name || "fonte"} <ExternalLink size={12} />
         </a>
       </aside>
     </div>

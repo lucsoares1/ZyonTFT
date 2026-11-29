@@ -1,0 +1,44 @@
+/* The main renderer uses the supplied cursor artwork with native fallbacks. */
+html[data-zyon-cursors] {
+  --zy-cursor-role: normal;
+  cursor: var(--zy-cursor-normal);
+}
+
+html[data-zyon-cursors] :is(
+  button:enabled, a[href], summary, select:enabled, label:has(input:enabled:is([type="checkbox"], [type="radio"])),
+  input:enabled:is([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  .zy-library-card
+) {
+  --zy-cursor-role: normal;
+  cursor: var(--zy-cursor-normal) !important;
+}
+
+html[data-zyon-cursors] :is(button:disabled, .library-item-frame) {
+  --zy-cursor-role: normal;
+  cursor: var(--zy-cursor-normal) !important;
+}
+
+html[data-zyon-cursors] :is(
+  input:enabled:not([type]), input:enabled:is([type="text"], [type="search"], [type="password"], [type="email"], [type="url"], [type="tel"], [type="number"]),
+  textarea:enabled, [contenteditable="true"]
+) {
+  --zy-cursor-role: text;
+  cursor: var(--zy-cursor-text) !important;
+}
+
+html[data-zyon-cursors] :is(.zy-gold-chart svg[role="img"], .calibration-surface.is-drawing) {
+  --zy-cursor-role: precision;
+  cursor: var(--zy-cursor-precision) !important;
+}
+
+html[data-zyon-cursors] :is(.calibration-box, .pointer-board .tft-hex.occupied, .pointer-board.is-moving-unit .tft-hex) {
+  --zy-cursor-role: move;
+  cursor: var(--zy-cursor-move) !important;
+}
+
+html[data-zyon-cursors] .calibration-direction .up:enabled { --zy-cursor-role: alternate; cursor: var(--zy-cursor-alternate) !important; }
+html[data-zyon-cursors] [aria-busy="true"] { --zy-cursor-role: busy; cursor: var(--zy-cursor-busy) !important; }
+html[data-zyon-cursors] :is(.calibration-handle.handle-nw, .calibration-handle.handle-se) { --zy-cursor-role: nwse; cursor: var(--zy-cursor-nwse) !important; }
+html[data-zyon-cursors] :is(.calibration-handle.handle-ne, .calibration-handle.handle-sw) { --zy-cursor-role: nesw; cursor: var(--zy-cursor-nesw) !important; }
+html[data-zyon-cursors] .calibration-direction :is(.left, .right):enabled { --zy-cursor-role: horizontal; cursor: var(--zy-cursor-horizontal) !important; }
+html[data-zyon-cursors] .calibration-direction .down:enabled { --zy-cursor-role: vertical; cursor: var(--zy-cursor-vertical) !important; }

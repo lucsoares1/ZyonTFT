@@ -315,20 +315,12 @@
 .zy-summary-actions button { display: inline-flex; align-items: center; gap: 6px; background: #2b3039; border: 0; border-radius: 5px; padding: 6px 9px; color: #edf1f8; font: 600 12px "Inter Variable", sans-serif; }
 .zy-summary-actions button:hover { background: #394351; }
 .zy-summary-actions button:focus-visible { outline: 2px solid #65b8ff; outline-offset: 2px; }
-.zy-summary-reading { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #b6beca; }
-.zy-summary-reading::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #8c98a8; }
-.zy-summary-reading[data-active=true]::before { background: #64d7ac; }
 .zy-task-panel { background: #171b22; border-color: #343a44; box-shadow: none; border-radius: 8px; }
 .zy-task-heading { background: #11151b; border-bottom-color: #303640; }
 .zy-task-panel[data-panel=comp] > .zy-task-body { overflow: hidden; display: flex; flex-direction: column; }
 .zy-task-panel ::-webkit-scrollbar { width: 6px; height: 6px; }
 .zy-task-panel ::-webkit-scrollbar-thumb { background: #48515f; border-radius: 5px; }
 .zy-task-panel ::-webkit-scrollbar-track { background: transparent; }
-.zy-item-tooltip.is-compact { max-height: calc(100dvh - 12px); overflow: hidden; font-size: 12px; background: #0c1016; border: 1px solid #404957; box-shadow: 0 8px 24px #0008; }
-body:has(.zy-companion:not(.zy-integrated)) .zy-item-tooltip.is-compact { top: 6px !important; bottom: auto !important; }
-.zy-item-tooltip.is-compact .zy-item-tooltip-desc { display: none; }
-.zy-item-tooltip-root,.zy-item-tooltip-root body,.zy-item-tooltip-root #root{background:transparent!important;overflow:hidden}
-.zy-item-tooltip.is-compact::after { content: "Descrição completa em Ver detalhes"; display: block; position: static; width: auto; height: auto; margin-top: 8px; border: 0; transform: none; color: #b6beca; font-size: 11px; }
 .zy-companion .zy-launcher .zy-presentation-control { display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 8px;margin-left:auto;color:#b6beca;font:500 11px "Inter Variable",sans-serif; }
 .zy-presentation-control+ .zy-summary-toggle { margin-left:4px; }
 .zy-integrated { position:relative;display:flex;flex-direction:column;height:234px; }

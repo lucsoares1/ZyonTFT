@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createRequire} from 'node:module';
-import {ownShoppingWishes, sharingPayload, shoppingWishes, normalizeSharedPlan} from '../src/duo-plans.mjs';
+import {ownShoppingWishes, sharingPayload, shoppingWishes, normalizeSharedPlan, partnerNeeds} from '../src/duo-plans.mjs';
+import {matchShop} from '../src/shop.mjs';
 
 const require = createRequire(import.meta.url);
 const {normalizeShopTargets, editShopTargets} = require('../electron/shop-targets.cjs');
+const {SocialService} = require('../electron/social-service.cjs');
 const catalog = Object.fromEntries(JSON.parse(fs.readFileSync(new URL('../src/generated/catalog.json', import.meta.url))).champions.map(champion => [champion.id, champion]));
 const ids = Object.keys(catalog);
 const comp = {id:'custom', name:'Meu plano', style:'Personalizada', carry:ids[0], champions:[ids[0]]};
@@ -30,6 +32,55 @@ test('personal buying does not become a duo request and works without a composit
   assert.equal(payload.comp, null);
   assert.deepEqual(payload.shopping, [{id:ids[2], goal:9, priority:2, reason:'request', owned:2}]);
   assert.deepEqual(session, before);
+});
+
+test('creating and canceling a request updates the other player’s plan and shop in either direction', async () => {
+  const session = {id:'duo-fixture'};
+  const sharedPlans = new Map();
+  function client(userId, partnerId) {
+    const match = {matchId:'match-fixture', context:{copies:{}}};
+    let targets = normalizeShopTargets(null, catalog);
+    const service = Object.assign(Object.create(SocialService.prototype), {
+      epoch:0,
+      channel:{},
+      state:{user:{id:userId}, session},
+      validatedSession:session.id,
+      getLocal:() => sharingPayload(null, null, match, catalog, targets),
+      normalizePlan:payload => normalizeSharedPlan(payload, catalog),
+      lifecycle:{reason:() => null, observe:() => {}},
+      onChange:() => {},
+      client:{
+        async rpc(method, parameters) {
+          if (method === 'zyon_social_snapshot') {
+            return {data:{session,partnerPlan:structuredClone(sharedPlans.get(partnerId) ?? null)}};
+          }
+          assert.equal(method, 'zyon_publish_plan');
+          assert.equal(parameters.duo_id, session.id);
+          sharedPlans.set(userId, {updated_at:new Date().toISOString(), payload:structuredClone(parameters.plan)});
+          return {};
+        },
+      },
+    });
+    return {
+      service,
+      change: (id, type) => { targets = editShopTargets(targets, {list:'requests', type, id, goal:3}, catalog); },
+      highlights: id => matchShop([id], partnerNeeds(service.state, match).map(wish => wish.id))[0].highlighted,
+    };
+  }
+  const first = client('first','second');
+  const second = client('second','first');
+  for (const [sender, receiver, id] of [[first,second,ids[0]], [second,first,ids[1]]]) {
+    sender.change(id, 'set');
+    await sender.service.publish();
+    await receiver.service.refresh();
+    assert.deepEqual(receiver.service.state.partnerPlan.payload.shopping, [{id,goal:3,owned:0,priority:0,reason:'request'}]);
+    assert.equal(receiver.highlights(id), true);
+    sender.change(id, 'remove');
+    await sender.service.publish();
+    await receiver.service.refresh();
+    assert.deepEqual(receiver.service.state.partnerPlan.payload.shopping, []);
+    assert.equal(receiver.highlights(id), false);
+  }
 });
 
 test('removing a manual target preserves inherited comp demand and never changes roster or copies', () => {

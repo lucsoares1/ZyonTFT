@@ -9,3 +9,19 @@ test('missing champion data never falls back to a generic class kit',()=>{const 
 test('each tank keeps its own measured three-item set instead of inheriting the tank template',()=>{const full=indexItemRecommendations(guides,registry.items,{...options,championStatistics:pivot.championStatistics});const sets=[];for(const id of ['DA_18_Leona','DA_18_Rakan','DA_18_Kobuko','DA_18_Yorick']){const result=recommendItems(full,id);assert.equal(result.mode,'statistics');assert.deepEqual(result.primary.map(item=>item.id),pivot.championStatistics[id].itemBuilds[0].items);assert.ok(result.statistics.builds.every(build=>build.championId===id&&build.games>=100));sets.push(result.primary.map(item=>item.id).join('|'));}assert.equal(new Set(sets).size,4);});
 
 test('stale editions, foreign champion sets, unknown items and insufficient samples cannot become recommendations',()=>{const id='DA_18_Rakan',valid=pivot.championStatistics[id],candidate=valid.itemBuilds[0];for(const invalid of [{...valid,patch:'18.5'},{...valid,set:17},{...valid,itemBuilds:[{...candidate,championId:'DA_18_Leona'}]},{...valid,itemBuilds:[{...candidate,games:99}]},{...valid,itemBuilds:[{...candidate,items:['unknown',...candidate.items.slice(1)]}]}]){const result=recommendItems(indexItemRecommendations([],registry.items,{...options,championStatistics:{[id]:invalid}}),id);assert.equal(result.mode,'unavailable');}});
+
+test('Set 19 item rankings prefer MetaTFT and accept cached combinable items', () => {
+  const { data, patch, sources } = read('set19');
+  const id = 'DA_Aphelios19';
+  const meta = sources.MetaTFT.championStatistics[id];
+  const blitz = sources.Blitz.championStatistics[id];
+  const items = data.items.map(item => item.category === 'Completo' ? {...item, category: 'Combinável'} : item);
+  const result = ranking => recommendItems(indexItemRecommendations([], items, {
+    set: 19, patch, championStatistics: { [id]: {...blitz, itemRanking: ranking} },
+  }), id);
+  const ranked = result(meta);
+  assert.equal(ranked.itemRanking.source, 'MetaTFT');
+  assert.deepEqual(ranked.primary.map(item => item.id), meta.topItems.slice(0,3));
+  assert.equal(result({...meta, patch: '18.7'}).itemRanking.source, 'Blitz');
+  assert.equal(result({...meta, set: 18}).itemRanking.source, 'Blitz');
+});
