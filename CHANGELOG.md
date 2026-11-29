@@ -1,5 +1,9 @@
 # Zyon TFT
 
+## 0.17.36
+
+Diferencia as bandeiras da loja: verde para comprar, violeta para enviar à dupla e duas cores quando ambos precisam do campeão.
+
 ## 0.17.35
 
 Novo visual do Zyon e do overlay, prévia do Set 19 com Blitz e MetaTFT, sincronização de comps pessoais e melhorias nas transições do tabuleiro. O Set 18 continua como padrão.
