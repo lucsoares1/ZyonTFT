@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Crosshair, Minus, Plus, Timer } from 'lucide-react';
 import { byId, portrait, type Comp } from './data';
-import { boardPositionCaption, nextBoardReturn, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
+import { boardConstructionLevel, boardPositionCaption, nextBoardReturn, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
 import type { LevelContext } from './level-planner.mjs';
 import { BoardPanel, Items, PublishedBoardOptions, Stars, equipmentFor } from './TftPanels';
 
@@ -43,7 +43,9 @@ export function OverlayTransitions({ comp, reference, context }: {
   const bench = stage ? departures.filter(id => nextBoardReturn(id, stage.level, route) !== undefined) : [];
   const leaving = departures.filter(id => !bench.includes(id));
   const flex = (guide?.pivot?.upgrades || []).filter(id => byId[id] && !comp.champions.includes(id));
-  const title = stage ? `Nível ${stage.level}` : 'Equipe final';
+  const construction = boardConstructionLevel(guide || comp, route);
+  const phase = stage && construction !== undefined && stage.level >= construction ? (stage.level === construction ? ' · Núcleo montado' : ' · Ajustes finais') : '';
+  const title = stage ? `Nível ${stage.level}${phase}` : 'Equipe final';
   const economy = stage?.economy;
 
   function choose(next: number | 'final') {

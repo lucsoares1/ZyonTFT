@@ -742,15 +742,15 @@ function LiveGuide({ state }: { state: any }) {
                             <h3>
                               {t.holder
                                 ? byId[t.holder].name
-                                : `Reserve para ${byId[t.target].name}`}
+                                : t.held ? `Itens de ${byId[t.target].name}` : `Reserve para ${byId[t.target].name}`}
                             </h3>
                             <p>
                               {t.holder === t.target
                                 ? "Já é o portador final"
-                                : t.holder ? `Transfira para ${byId[t.target].name}` : "Equipe quando o campeão chegar"}
+                                : t.held ? "Sem transferência nesta etapa" : t.holder ? `Transfira para ${byId[t.target].name}` : "Equipe quando o campeão chegar"}
                             </p>
                           </div>
-                          {t.holder !== t.target && (
+                          {!t.held && t.holder !== t.target && (
                             <>
                               <ArrowRight size={15} />
                               <img

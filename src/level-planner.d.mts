@@ -43,6 +43,7 @@ export type LevelPlan = {
     holder: string | null;
     items: string[];
     temporary: boolean;
+    held: boolean;
   }[];
   decision: { kind: string; title: string; text: string };
   priorities: { id: string; goal: number; reason: string }[];

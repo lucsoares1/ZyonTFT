@@ -8,7 +8,7 @@ import { BoardPanel, Items, equipmentFor } from './TftPanels';
 import { TraitRail } from './ZyonPieces';
 import { OverlayTransitions } from './OverlayTransitions';
 import { OverlayComps } from './OverlayComps';
-import { boardPositionCaption, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
+import { boardConstructionLevel, boardPositionCaption, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
 import { CompChampionPopupProvider } from './CompChampionPopup';
 import { CompGoldSpend } from './CompGoldSpend';
 import { CompChampionHover } from './comp-champion-hover';
@@ -42,6 +42,8 @@ function QuickStart({ state, comp, reference }: { state: any; comp: Comp; refere
   const selected = selection.compId === comp.id ? selection.level : 'final';
   const step = levels.find(level => level.level === selected);
   const preview: Comp = step ? publishedBoard(guide || comp, byId, { level: step.level, units: step.units, positions:step.boards?.[0]?.positions, context: state.gameSession?.context || {} }) : comp;
+  const route = publishedLevelRoute(guide || comp, comp);
+  const construction = boardConstructionLevel(guide || comp, route);
   const positioning = useRef<HTMLElement>(null);
   const choose = (level: number | 'final') => setSelection({ compId: comp.id, level });
   function previewStage(level: number | 'final') {
@@ -100,11 +102,12 @@ function QuickStart({ state, comp, reference }: { state: any; comp: Comp; refere
         )}
         <p className="zy-detail-board-stage" role="status">
           <strong>{step ? `Nível ${step.level}` : 'Equipe final'}</strong>
+          {step && construction !== undefined && step.level >= construction && <span>{step.level === construction ? "Núcleo montado" : "Ajustes finais"}</span>}
           {step?.stage && <span>Rodada {step.stage}</span>}
           {step?.economy?.reserve !== undefined ? <span>Reserva {step.economy.reserve} ouro</span>
             : step?.economy?.floor !== undefined ? <span>Limite {step.economy.floor} ouro</span> : null}
         </p>
-        <BoardPanel comp={preview} native traitProgress levelView={selected} levelRoute={publishedLevelRoute(guide || comp, comp)} />
+        <BoardPanel comp={preview} native traitProgress levelView={selected} levelRoute={route} />
         <p className="zy-detail-note">{boardPositionCaption(step ? guide || comp : comp, step ? {units:step.units, positions:step.boards?.[0]?.positions || {}} : undefined)} A prévia não altera o nível nem as compras da partida.</p>
       </section>
       <div className="zy-detail-bottom">

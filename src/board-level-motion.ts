@@ -6,7 +6,7 @@ type Piece = { cell: number; art: string; template: HTMLElement };
 type Motion = { animation: Animation; offsetX: number; offsetY: number; cleanup: () => void };
 type BoardChanges = {
   entering: string[]; leaving: string[];
-  bench: {id: string; returns: number | "final"}[];
+  bench: {id: string; returns: number}[];
   moving: number;
 };
 
@@ -43,7 +43,7 @@ function createBadge(cell: HTMLElement, kind: "enter" | "leave" | "bench") {
   return badge;
 }
 
-function animateHeldBadge(cell: HTMLElement, kind: "enter" | "bench", delay: number) {
+function animateHeldBadge(cell: HTMLElement, kind: "enter", delay: number) {
   const badge = createBadge(cell, kind);
   const total = enterDuration + badgeHold;
   const animation = badge.animate([
@@ -173,21 +173,19 @@ export function useBoardLevelMotion(step: number | string | undefined, compId: s
       ghost.dataset.boardChange = "leave";
       ghost.style.left = `${point.x + (oldOffset?.x ?? 0)}px`;
       ghost.style.top = `${point.y + (oldOffset?.y ?? 0)}px`;
-      const visual = before.template.cloneNode(true) as HTMLElement;
-      ghost.append(visual);
+      ghost.append(before.template.cloneNode(true));
       layer.append(ghost);
-      const bench = benchById.has(id);
-      const heldBadge = bench ? animateHeldBadge(ghost, "bench", 0) : undefined;
-      if (!bench) createBadge(ghost, "leave").animate([
+      const badge = createBadge(ghost, benchById.has(id) ? "bench" : "leave");
+      badge.animate([
         { opacity: 0, transform: "translateY(4px) scale(.85)" },
         { opacity: 1, transform: "none" },
       ], { duration: 85, easing: "ease-out", fill: "both" });
-      // A bench badge stays at the old cell while the portrait fades away.
-      play(id, ghost, (bench ? visual : ghost).animate([
+      // The badge and its portrait leave together, even if the cell is reused.
+      play(id, ghost, ghost.animate([
         { opacity: 1, transform: "none", offset: 0 },
         { opacity: .96, transform: "translate(-3px, -4px) scale(.98)", offset: .28 },
         { opacity: 0, transform: "translate(-11px, -13px) scale(.83)", offset: 1 },
-      ], { duration: leaveDuration, easing: "ease-in-out", fill: "both" }), 0, 0, heldBadge);
+      ], { duration: leaveDuration, easing: "ease-in-out", fill: "both" }));
     }
   });
 

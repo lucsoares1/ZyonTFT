@@ -54,6 +54,7 @@
 .board-level-changes [data-change="enter"] { --change-accent: var(--abs-lime, #c1ff46); }
 .board-level-changes [data-change="leave"] { --change-accent: #ff7b98; }
 .board-level-changes [data-change="move"] { --change-accent: #b8a4ae; }
+.board-item-holders { margin: 4px 0 0; padding-inline-start: 16px; color: var(--abs-muted, #a9b2c0); font-size: 11px; line-height: 1.45; }
 .board-level-changes strong { color: var(--change-accent); margin-inline-end: 2px; }
 .board-level-changes svg { color: var(--change-accent); vertical-align: -2px; margin-inline-end: 4px; }
 

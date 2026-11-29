@@ -452,12 +452,21 @@ export function BoardPanel({
             {motion.changes?.entering.length ? <span data-change="enter"><Plus size={12} aria-hidden="true" /><strong>Entram</strong> {motion.changes.entering.map(id => byId[id]?.name || id).join(", ")}</span> : null}
             {motion.changes?.leaving.length ? <span data-change="leave"><Minus size={12} aria-hidden="true" /><strong>Saem</strong> {motion.changes.leaving.map(id => byId[id]?.name || id).join(", ")}</span> : null}
             {motion.changes?.bench.map(({id, returns}) => <span key={id} data-change="bench">
-              <Timer size={12} aria-hidden="true" /><strong>Guarde {byId[id]?.name || id}</strong> · volta {returns === "final" ? "na equipe final" : `no Nv. ${returns}`}
+              <Timer size={12} aria-hidden="true" /><strong>Guarde {byId[id]?.name || id}</strong> · volta no Nv. {returns}
             </span>)}
             {motion.changes?.moving ? <span data-change="move"><strong>Reposicionamento</strong> {motion.changes.moving === 1 ? "1 peça" : `${motion.changes.moving} peças`}</span> : null}
             {motion.changes && !motion.changes.entering.length && !motion.changes.leaving.length && !motion.changes.bench.length && !motion.changes.moving &&
               <span data-change="move">Mesma equipe e posições</span>}
           </div>}
+          {comp.boardItemTransfers?.some(transfer => transfer.temporary || transfer.held) &&
+            <ul className="board-item-holders">
+              {comp.boardItemTransfers.filter(transfer => transfer.temporary || transfer.held).map(({target, holder}) =>
+                <li key={target}>{holder
+                  ? <>{byId[holder]?.name} segura itens para <strong>{byId[target]?.name}</strong></>
+                  : <>Itens de <strong>{byId[target]?.name}</strong> sem transferência nesta etapa</>}
+                </li>
+              )}
+            </ul>}
         </div>
       </div>
       <div className="board-panel-footer">

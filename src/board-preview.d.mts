@@ -6,4 +6,5 @@ export function publishedBoard(comp: Comp, catalog: Record<string, Champion>, op
 
 export type BoardLevelRoute = { level: number | "final"; units: string[] }[];
 export function publishedLevelRoute(comp: Comp, final?: Comp): BoardLevelRoute;
-export function nextBoardReturn(id: string, level: number, route: BoardLevelRoute): number | "final" | undefined;
+export function nextBoardReturn(id: string, level: number, route: BoardLevelRoute): number | undefined;
+export function boardConstructionLevel(comp: Comp, route?: BoardLevelRoute): number | undefined;

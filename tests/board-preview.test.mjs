@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {boardPositions,championRole} from '../src/planning.mjs';
-import {boardPositionCaption,plannedBoard,publishedBoard} from '../src/board-preview.mjs';
+import {boardConstructionLevel,boardPositionCaption,nextBoardReturn,plannedBoard,publishedBoard,publishedLevelRoute} from '../src/board-preview.mjs';
 import {planForLevel,shopRules} from '../src/level-planner.mjs';
 const catalog=Object.fromEntries(JSON.parse(fs.readFileSync('src/generated/catalog.json')).champions.map(c=>[c.id,c]));
 const {comps}=JSON.parse(fs.readFileSync('src/generated/pivot.json'));
@@ -76,8 +76,7 @@ test('manual saved positions survive every preview and retain valid unique cells
 });
 
 
-test("bench returns use the next published level or final roster", async () => {
-  const { nextBoardReturn, publishedLevelRoute } = await import("../src/board-preview.mjs");
+test("bench returns require a later playable board", () => {
   const comp = { champions: ["later", "final-only"], pivot: { levels: [
     { level: 5, units: ["later", "sold", "final-only"] },
     { level: 6, units: ["replacement"] },
@@ -86,7 +85,35 @@ test("bench returns use the next published level or final roster", async () => {
   ] } };
   const route = publishedLevelRoute(comp);
   assert.equal(nextBoardReturn("later", 6, route), 7);
-  assert.equal(nextBoardReturn("final-only", 6, route), "final");
+  assert.equal(nextBoardReturn("final-only", 6, route), undefined);
   assert.equal(nextBoardReturn("sold", 6, route), undefined);
   assert.equal(nextBoardReturn("later", Infinity, route), undefined);
+});
+
+test("a temporary holder passes the loadout forward and does not get it back after the owner leaves", () => {
+  const [owner, holder, tank] = ["owner", "holder", "tank"];
+  const units = {
+    [owner]: {id:owner, name:"Owner", cost:4, role:"Retaguarda", traits:[], position:24},
+    [holder]: {id:holder, name:"Holder", cost:2, role:"Retaguarda", traits:[], position:24},
+    [tank]: {id:tank, name:"Tank", cost:2, role:"Linha de frente", traits:[], position:3},
+  };
+  const items = ["blade", "bow", "cape"];
+  const comp = {
+    id:"equipment-transition", name:"Equipment transition", carry:owner, style:"Fast 9",
+    champions:[tank,owner], items:{[owner]:items,[tank]:["shield"]},
+    pivot:{levels:[
+      {level:6, units:[tank,holder], variants:[]},
+      {level:8, units:[tank,owner], variants:[]},
+      {level:9, units:[tank,holder], variants:[]},
+    ]},
+  };
+  const route = publishedLevelRoute(comp);
+  const board = level => publishedBoard(comp, units, route.find(step => step.level === level));
+  assert.deepEqual(board(6).items, {[tank]:["shield"], [holder]:items});
+  assert.ok(board(6).boardItemTransfers.some(t => t.target === owner && t.holder === holder && t.temporary));
+  assert.deepEqual(board(8).items, {[tank]:["shield"], [owner]:items});
+  assert.deepEqual(board(9).items, {[tank]:["shield"]});
+  assert.ok(board(9).boardItemTransfers.some(t => t.target === owner && t.held));
+  assert.equal(boardConstructionLevel(comp, route), 8);
+  assert.equal(nextBoardReturn(owner, 9, route), undefined);
 });

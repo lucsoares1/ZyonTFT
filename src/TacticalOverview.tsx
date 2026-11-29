@@ -4,7 +4,7 @@ import { useContext, useRef, useState } from 'react';
 import { byId, itemNames, portrait, splash } from './data';
 import { BoardPanel, Items, PublishedBoardOptions, UnitStrip, equipmentFor } from './TftPanels';
 import { ArrowRight, Coins, Crosshair, Flag, Minus, Plus, RefreshCw, Star, Timer } from 'lucide-react';
-import { boardPositionCaption, nextBoardReturn, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
+import { boardConstructionLevel, boardPositionCaption, nextBoardReturn, publishedBoard, publishedLevelRoute } from './board-preview.mjs';
 import type { LevelContext } from './level-planner.mjs';
 import { equipmentGroups } from './plan-summary.mjs';
 import { CompChampionHover } from './comp-champion-hover';
@@ -21,12 +21,14 @@ function PlanBrief({comp,guide}:{comp:Comp;guide?:Comp}) {
  const peaks=series.filter(entry=>max>0&&entry.rolling===max).map(entry=>entry.level);
  const targetLevels=(strategy.strategy?.rerollStages || []).map(entry=>entry.level);
  const carry=byId[comp.carry];
+ const construction=boardConstructionLevel(strategy);
  return <section className="zy-overview-brief" aria-label="Plano de jogo">
   {carry&&<img className="zy-overview-brief-art" src={splash(carry.id)} alt="" draggable={false}/>}
   <div className="zy-overview-brief-head"><div><h3>Plano de jogo</h3><span>{strategy.style}</span></div>
-   {strategy.pivot?.finalLevel&&<span className="zy-overview-final"><Flag size={13}/> Final no nível {strategy.pivot.finalLevel}</span>}
+   {strategy.pivot?.finalLevel&&<span className="zy-overview-final"><Flag size={13}/> Meta do guia · Nv. {strategy.pivot.finalLevel}</span>}
   </div>
   <dl>
+   {construction !== undefined && <div><dt>Núcleo montado no roteiro</dt><dd>Nv. {construction}</dd></div>}
    {carry&&comp.champions.includes(carry.id)&&<div><dt>Carry principal</dt><dd>{carry.name}</dd></div>}
    {peaks.length>0?<div><dt><RefreshCw size={13}/> Pico de rolagens</dt><dd>Nv. {peaks.join(' / ')} <small>{metric.format(max)} {spend?.levels.length?'de ouro':'rolagens em média'}</small></dd></div>:
     targetLevels.length>0&&<div><dt><RefreshCw size={13}/> Níveis de reroll do plano</dt><dd>Nv. {targetLevels.join(' / ')}</dd></div>}
@@ -88,6 +90,7 @@ export function TacticalOverview({comp,referenceComp,onRestore,native=false,cont
  const bare={...comp,items:{},stars:{}};
  const entering=step&&previous?units.filter(id=>!previous.units.includes(id)):[];
  const route=publishedLevelRoute(guide||comp,basePlan);
+ const construction=boardConstructionLevel(guide||comp,route);
  const departures=step&&previous?(previous.boards?.[0]?.units ?? previous.units).filter(id=>!units.includes(id)):[];
  const bench=step?departures.filter(id=>nextBoardReturn(id,step.level,route)!==undefined):[];
  const leaving=departures.filter(id=>!bench.includes(id));
@@ -149,7 +152,7 @@ export function TacticalOverview({comp,referenceComp,onRestore,native=false,cont
   </div>
   <div className="zy-plan-field">
    <section className="zy-plan-board" ref={boardPanel} aria-label="Posicionamento em consulta">
-    <header><h3><Crosshair size={16}/>Posicionamento</h3><span>{label}{variant?' · Alternativa':''}</span></header>
+    <header><h3><Crosshair size={16}/>Posicionamento</h3><span>{label}{step&&construction!==undefined&&step.level>=construction?(step.level===construction?' · Núcleo montado':' · Ajustes finais'):''}{variant?' · Alternativa':''}</span></header>
     {current.mode==='summary'&&levels.length>0&&<nav className="zy-overview-board-levels" aria-label="Etapa do tabuleiro">
      {levels.map(entry=><button type="button" className="zy-chamfer-control" key={entry.level} aria-pressed={current.level===entry.level} onClick={()=>select({level:entry.level,variant:-1})}><b>Nv. {entry.level}</b>{entry.stage&&<small>{entry.stage}</small>}</button>)}
      <button type="button" className="zy-chamfer-control" aria-pressed={!step} onClick={()=>select({level:'final',variant:-1})}><b>Final</b></button>

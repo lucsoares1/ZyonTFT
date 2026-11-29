@@ -416,6 +416,41 @@ function decisionFor(strategy, catalog, state, targets) {
   };
 }
 
+export function equipmentForBoard(comp, catalog, strategy, team, history, swaps = []) {
+  const equipment = {};
+  const appeared = new Set(history.flat());
+  const loadouts = Object.entries(comp.items || {}).filter(([id, items]) => items.length && strategy.ids.includes(id));
+  // Give each present owner their own gear before assigning temporary loadouts.
+  const transfers = loadouts.map(([target, items]) => ({
+    target, holder: team.ids.includes(target) ? target : null, items, temporary: false, held: false,
+  }));
+  for (const transfer of transfers) {
+    if (transfer.holder) equipment[transfer.holder] = [...transfer.items];
+  }
+  const pending = transfers.filter(transfer => !transfer.holder).sort((a, b) =>
+    Number(b.target === strategy.carry) - Number(a.target === strategy.carry));
+  for (const transfer of pending) {
+    const {target, items} = transfer;
+    if (appeared.has(target)) {
+      transfer.held = true;
+      continue;
+    }
+    const replacement = swaps.find(swap => swap.replaces === target)?.championId;
+    const candidates = [
+      replacement,
+      target === strategy.carry ? team.carry : undefined,
+      ...team.ids.filter(id => !strategy.ids.includes(id) && front(id, catalog) === front(target, catalog)),
+    ];
+    const holder = candidates.find(id => id && team.ids.includes(id) &&
+      !Object.hasOwn(comp.items || {}, id) && (equipment[id]?.length || 0) + items.length <= 3);
+    if (!holder) continue;
+    transfer.holder = holder;
+    transfer.temporary = true;
+    equipment[holder] = [...(equipment[holder] || []), ...items];
+  }
+  return { equipment, transfers };
+}
+
 export function planForLevel(comp, catalog, value = {}) {
   const context = normalizeLevelContext(value);
   const strategy = strategyFor(comp, catalog, context);
@@ -463,41 +498,8 @@ export function planForLevel(comp, catalog, value = {}) {
   const leaving = previous
     ? previous.ids.filter((id) => !team.ids.includes(id))
     : [];
-  const transfers = Object.entries(comp.items || {})
-    .filter(([id, items]) => items.length && strategy.ids.includes(id))
-    .map(([target, items]) => {
-      const targetFront = front(target, catalog);
-      const holder =
-        target === strategy.carry
-          ? team.carry
-          : team.ids.includes(target)
-            ? target
-            : team.ids.find(
-                (id) =>
-                  !strategy.ids.includes(id) &&
-                  front(id, catalog) === targetFront,
-              );
-      return {
-        target,
-        holder: holder || null,
-        items,
-        temporary: !!holder && holder !== target,
-      };
-    });
-  // A temporary unit has only three item slots. Extra loadouts stay reserved.
-  const equipment = {};
-  for (const transfer of transfers.sort(
-    (a, b) =>
-      Number(b.target === strategy.carry) - Number(a.target === strategy.carry),
-  )) {
-    const occupied = equipment[transfer.holder]?.length || 0;
-    if (transfer.holder && occupied + transfer.items.length <= 3)
-      equipment[transfer.holder] = [
-        ...(equipment[transfer.holder] || []),
-        ...transfer.items,
-      ];
-    else transfer.holder = null;
-  }
+  const history = Object.entries(teams).filter(([level]) => Number(level) < context.level).map(([, earlier]) => earlier.ids);
+  const {equipment, transfers} = equipmentForBoard(comp, catalog, strategy, team, history);
   const decision = decisionFor(strategy, catalog, context, targets);
   const priorityScore = (id) => {
     const n = context.copies[id] || 0;

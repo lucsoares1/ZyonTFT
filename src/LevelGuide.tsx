@@ -328,9 +328,9 @@ export function LevelGuide({
               <div key={t.target} className="item-route">
                 <Items ids={t.items} />
                 <span>
-                  {t.holder ? byId[t.holder].name : "Reserve os itens"}
+                  {t.holder ? byId[t.holder].name : t.held ? `Itens de ${byId[t.target].name}` : "Reserve os itens"}
                   <small>
-                    {t.holder === t.target ? (
+                    {t.held ? "Sem transferência nesta etapa" : t.holder === t.target ? (
                       "Portador final"
                     ) : (
                       <>

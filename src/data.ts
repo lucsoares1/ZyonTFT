@@ -65,6 +65,7 @@ export type Comp = {
   color: string;
   description: string;
   items?: Partial<Record<string, string[]>>;
+  boardItemTransfers?: {target: string; holder: string | null; temporary: boolean; held: boolean}[];
   source?: {
     name: string;
     url: string;
