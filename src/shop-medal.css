@@ -1,8 +1,18 @@
+/* Shared by the native flag and the overlay legend. */
+:root {
+  --shop-buy-color: #c1ff46;
+  --shop-send-color: #c39aff;
+  --shop-shared-color: linear-gradient(90deg, var(--shop-buy-color) 0 50%, var(--shop-send-color) 50% 100%);
+}
+
 .shop-medal.shop-badge {
-  --flag-accent: #c1ff46;
+  --flag-accent: var(--shop-buy-color);
   --flag-edge: #d9ff8d;
   --flag-face: #24281b;
   --flag-deep: #121510;
+  --flag-rim: linear-gradient(180deg, var(--flag-accent), var(--flag-edge) 78%);
+  --flag-fill: linear-gradient(180deg, var(--flag-face), var(--flag-deep));
+  --flag-top: var(--flag-accent);
   --flag-logo-filter: brightness(0) saturate(100%) invert(89%) sepia(84%) saturate(766%) hue-rotate(27deg);
   --flag-cut: 17%;
   --flag-shape: polygon(0 0, 100% 0, 100% calc(100% - var(--flag-cut)), calc(100% - var(--flag-cut)) 100%, var(--flag-cut) 100%, 0 calc(100% - var(--flag-cut)));
@@ -22,17 +32,17 @@
   user-select: none;
 }
 .shop-medal[data-kind="send"] {
-  --flag-accent: #ff638a;
-  --flag-edge: #ffa7bc;
-  --flag-face: #482332;
-  --flag-deep: #221419;
+  --flag-accent: var(--shop-send-color);
+  --flag-edge: #e0caff;
+  --flag-face: #60418e;
+  --flag-deep: #33244e;
   --flag-logo-filter: brightness(0) invert(1);
 }
 .shop-medal[data-kind="shared"] {
-  --flag-accent: #c1ff46;
-  --flag-edge: #d9ff8d;
-  --flag-face: #3e2731;
-  --flag-deep: #20151b;
+  --flag-rim: var(--shop-shared-color);
+  --flag-fill: linear-gradient(90deg, #394624 0 50%, #523575 50% 100%);
+  --flag-top: var(--shop-shared-color);
+  --flag-logo-filter: brightness(0) invert(1);
 }
 .shop-medal .tft-banner {
   position: relative;
@@ -57,19 +67,16 @@
 }
 .shop-medal .tft-banner::before {
   inset: 0;
-  background: linear-gradient(180deg, var(--flag-accent), var(--flag-edge) 78%);
+  background: var(--flag-rim);
 }
 .shop-medal .tft-banner::after {
   inset: 0 1px 1px;
-  background: linear-gradient(180deg, var(--flag-face), var(--flag-deep));
+  background: var(--flag-fill);
 }
 .shop-medal .shop-medal-edge {
   inset: 0 16% auto;
   height: 2px;
-  background: var(--flag-accent);
-}
-.shop-medal[data-kind="shared"] .shop-medal-edge {
-  background: linear-gradient(90deg,#c1ff46 0 50%,#ff638a 50%);
+  background: var(--flag-top);
 }
 .shop-medal .shop-medal-logo {
   display: block;

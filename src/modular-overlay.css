@@ -264,9 +264,9 @@
 }
 .zy-shop-legend { display:flex;flex-wrap:wrap;gap:12px;font-size:11px; }
 .zy-shop-legend span { display:inline-flex;align-items:center;gap:5px; }
-.zy-shop-legend i { width:10px;height:13px;border-radius:0 0 3px 3px;background:#2497ff; }
-.zy-shop-legend i[data-kind=send] { background:#88459d; }
-.zy-shop-legend i[data-kind=shared] { background:linear-gradient(90deg,#2497ff 50%,#88459d 50%); }
+.zy-shop-legend i { width:10px;height:13px;border-radius:0 0 3px 3px;background:var(--shop-buy-color); }
+.zy-shop-legend i[data-kind=send] { background:var(--shop-send-color); }
+.zy-shop-legend i[data-kind=shared] { background:var(--shop-shared-color); }
 
 .zy-companion {
   height: 100dvh;
