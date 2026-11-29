@@ -1,5 +1,9 @@
 # Zyon TFT
 
+## 0.17.35
+
+Novo visual do Zyon e do overlay, prévia do Set 19 com Blitz e MetaTFT, sincronização de comps pessoais e melhorias nas transições do tabuleiro. O Set 18 continua como padrão.
+
 ## 0.17.34
 
 Corrige a posição horizontal da bandeirinha na loja usando as bordas reais de pelo menos três cartas, em vez de manter uma âncora deslocada. Preserva calibração manual, evita deslocar uma loja já alinhada e tenta novamente quando as cartas ainda estão carregando. Verificado com a captura fornecida e cenários de escala de 75% a 200%.
