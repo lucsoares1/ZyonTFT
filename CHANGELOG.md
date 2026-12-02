@@ -1,5 +1,9 @@
 # Zyon TFT
 
+## 0.17.37
+
+Set 19 como temporada principal, com catálogo atualizado e leitura da loja para os novos campeões. O overlay usa o modo integrado e abre seus menus centralizados. Login e cadastro redesenhados com a splash art do Sett clássico em alta resolução.
+
 ## 0.17.36
 
 Diferencia as bandeiras da loja: verde para comprar, violeta para enviar à dupla e duas cores quando ambos precisam do campeão.
