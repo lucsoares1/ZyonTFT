@@ -11,20 +11,20 @@ try{
  await page.getByRole('button',{name:'Pedir campeão',exact:true}).click();
  assert.equal(await page.locator('.duo-request-submit').count(),0);
  await page.getByRole('button',{name:'Pedir Alistar à dupla',exact:true}).click();
- await page.waitForFunction(()=>window.fixture.edit?.requests.some(w=>w.id==='DA_18_Alistar'&&w.goal===1&&w.priority===0));
+ await page.waitForFunction(()=>window.fixture.edit?.requests.some(w=>w.id==='DA_Alistar19'&&w.goal===1&&w.priority===0));
  const goal=page.getByRole('combobox',{name:'Meta de cópias do pedido à dupla',exact:true});
  await page.evaluate(()=>{
   window.fixture.nextReply={delay:250,error:'Falha antiga'};
   const goal=document.querySelector('.duo-request-selection select');goal.value='3';goal.dispatchEvent(new Event('change',{bubbles:true}));
   const next=document.querySelector('.duo-request-selection select');next.value='9';next.dispatchEvent(new Event('change',{bubbles:true}));
  });
- await page.waitForFunction(()=>window.fixture.edit.requests.find(w=>w.id==='DA_18_Alistar')?.goal===9&&window.fixture.edit.requests.find(w=>w.id==='DA_18_Alistar')?.priority===0);
+ await page.waitForFunction(()=>window.fixture.edit.requests.find(w=>w.id==='DA_Alistar19')?.goal===9&&window.fixture.edit.requests.find(w=>w.id==='DA_Alistar19')?.priority===0);
  await page.waitForTimeout(300);assert.equal(await page.getByRole('alert').count(),0,'old failure cannot override newer full-draft save');
- assert.deepEqual(await page.evaluate(()=>{const action=window.fixture.calls.at(-1);return [action.id,action.goal,action.priority];}),['DA_18_Alistar',9,0]);
+ assert.deepEqual(await page.evaluate(()=>{const action=window.fixture.calls.at(-1);return [action.id,action.goal,action.priority];}),['DA_Alistar19',9,0]);
  assert.equal(await page.locator('[aria-label*="Prioridade"]').count(),0);
  await page.evaluate(()=>window.fixture.nextReply={error:'Falha simulada ao salvar'});await goal.selectOption('1');
- await page.getByRole('alert').waitFor();assert.equal(await page.evaluate(()=>window.fixture.edit.requests.find(w=>w.id==='DA_18_Alistar').goal),9);
- await page.getByRole('button',{name:'Tentar novamente',exact:true}).click();await page.waitForFunction(()=>window.fixture.edit.requests.find(w=>w.id==='DA_18_Alistar').goal===1);assert.equal(await page.getByRole('alert').count(),0);
+ await page.getByRole('alert').waitFor();assert.equal(await page.evaluate(()=>window.fixture.edit.requests.find(w=>w.id==='DA_Alistar19').goal),9);
+ await page.getByRole('button',{name:'Tentar novamente',exact:true}).click();await page.waitForFunction(()=>window.fixture.edit.requests.find(w=>w.id==='DA_Alistar19').goal===1);assert.equal(await page.getByRole('alert').count(),0);
  await page.getByRole('button',{name:'Pedir Camille à dupla',exact:true}).click();
  await page.waitForFunction(()=>window.fixture.edit.requests.length===2);
  assert.equal(await page.getByRole('button',{name:'Pedir Alistar à dupla',exact:true}).getAttribute('aria-pressed'),'true');
@@ -32,7 +32,7 @@ try{
  await page.getByRole('button',{name:'Editar pedido de Alistar',exact:true}).click();
  const count=await page.evaluate(()=>window.fixture.calls.length);await page.getByRole('button',{name:'Fechar',exact:true}).click();await page.getByRole('button',{name:'Pedir campeão',exact:true}).click();assert.equal(await page.evaluate(()=>window.fixture.calls.length),count,'opening or focusing must not publish a new request');
  await page.evaluate(()=>window.fixture.nextReply={delay:250});await goal.selectOption('3');await page.getByRole('button',{name:'Cancelar pedido de Alistar',exact:true}).click();
- await page.waitForTimeout(300);assert.ok(!await page.evaluate(()=>window.fixture.edit.requests.some(w=>w.id==='DA_18_Alistar')));assert.equal(await goal.count(),0,'cancellation clears selected draft');
+ await page.waitForTimeout(300);assert.ok(!await page.evaluate(()=>window.fixture.edit.requests.some(w=>w.id==='DA_Alistar19')));assert.equal(await goal.count(),0,'cancellation clears selected draft');
  await page.getByRole('button',{name:'Editar pedido de Camille',exact:true}).click();
  for(const width of [640,840]){await page.setViewportSize({width,height:1000});await page.locator('.duo-requests').screenshot({path:path.join(out,'editor-'+width+'.png')});}
  assert.deepEqual(errors,[]);const checks={ok:true,immediateChampion:true,rapidGoalPreserved:true,noUrgencyControl:true,lateFailureIgnored:true,latestFailureRetry:true,multipleChampionsRemainMarked:true,noWritesOnOpen:true,lateReplyCannotReviveCancelledRequest:true,errors};await fs.writeFile(path.join(out,'checks.json'),JSON.stringify(checks,null,2));console.log(JSON.stringify(checks));
