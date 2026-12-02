@@ -4,7 +4,7 @@ import {BoardPanel} from './TftPanels';
 import type {Comp, PivotLevel} from './data';
 
 const sources = [
-  { name: 'Blitz', url: 'https://blitz.gg/tft/comps', priority:'Principal' },
+  { name: 'Blitz', url: 'https://blitz.gg/tft/set19/comps', priority:'Principal' },
   { name: 'MetaTFT', url: 'https://www.metatft.com/comps', priority:'Secundária' },
   { name: 'PivotTFT', url: 'https://www.pivottft.com/comps/', priority:'Terceira fonte' },
 ];
@@ -24,12 +24,13 @@ export function SourcesPanel({status,busy,onRefresh}:{status:any;busy:boolean;on
     <section>
       <h2>Fontes e atualização</h2>
       <p>Set {snapshot.edition.setNumber}. Os tiers e as estatísticas seguem a fonte e o patch de cada composição.</p>
+      {status.error && <p role="status">{status.error} Catálogo local disponível.</p>}
       <dl>
         {sources.map(source => {
           const info = status.providers?.find((entry:{name:string}) => entry.name === source.name);
           return <div key={source.name}>
             <dt><a href={source.url} target="_blank" rel="noreferrer">{source.name}<ExternalLink size={14}/></a></dt>
-            <dd>{source.priority}{info ? ` · ${info.count} builds` : ''}</dd>
+            <dd>{source.priority}{info ? ` · ${info.count} builds` : ' · Sem comps do Set 19'}</dd>
             {info?.fetchedAt && <dd>Consulta em {new Date(info.fetchedAt).toLocaleString('pt-BR')}</dd>}
             {info?.error && <dd role="status">{info.error}{info.count ? ' Catálogo local disponível.' : ''}</dd>}
           </div>;

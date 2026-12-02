@@ -297,7 +297,8 @@ export function Database({
   const focusTraits=new Set(focusComp?.champions.flatMap(id=>byId[id]?.traits||[])||[]);
   const guides = comps.filter((c) => c.source);
   const itemTiers = new Map(tiers.items.map((t) => [t.id, t.tier]));
-  const augmentRows = tiers.augments.filter((a) =>
+  const augmentTiers = new Map(tiers.augments.map(({id, tier}) => [id, tier]));
+  const augmentRows = Object.keys(allAugments).map(id => ({id, tier:augmentTiers.get(id)})).filter((a) =>
     norm(allAugments[a.id]?.name || a.id).includes(norm(query)) && (!focusOnly || focusAugments.has(a.id)),
   );
   const usages = (id: string) => guides.filter((c) => c.champions.includes(id));
@@ -449,7 +450,7 @@ export function Database({
       {tab === "augments" ? (
         <section className="pivot-augments" tabIndex={0} aria-label="Lista de aprimoramentos">
           <p>
-            {dataset.set === 19 ? "Aprimoramentos disponíveis no Set 19 PBE." : `Tiers editoriais do PivotTFT para o patch ${dataset.patch}. A escolha depende da sua composição.`}
+            Aprimoramentos do Set {dataset.set}. Consulte os recomendados na sua composição.
           </p>
           <div className="pivot-augment-list">
             {augmentRows.map((a) => (
@@ -464,7 +465,7 @@ export function Database({
                   <small>
                     {allAugments[a.id]?.unresolved
                       ? "Nome da fonte, sem correspondência Riot"
-                      : dataset.set === 19 ? "PBE" : "PivotTFT"}
+                      : `Set ${dataset.set}`}
                   </small>
                 </span>
                 {a.tier && <b>{a.tier}</b>}

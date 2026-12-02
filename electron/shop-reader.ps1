@@ -1,4 +1,4 @@
-﻿param([string]$ConfigPath,[string]$ImagePath,[switch]$Once,[switch]$ShopFixture,[switch]$LevelFixture,[switch]$GoldFixture,[switch]$RepeatFixture,[switch]$Fast,[string]$FixtureSequence)
+param([string]$ConfigPath,[string]$ImagePath,[switch]$Once,[switch]$ShopFixture,[switch]$LevelFixture,[switch]$GoldFixture,[switch]$RepeatFixture,[switch]$Fast,[string]$FixtureSequence)
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 try {
@@ -358,6 +358,8 @@ public class ZyonWindows {
   $lastEndScanAt=0L
   $pendingClicks=@()
   $knownNames=@{}
+  $ambiguousNames=@{}
+  foreach($name in $config.shopAmbiguousNames){$ambiguousNames[$name]=$true}
   if($Fast -and $config.shopNames){foreach($name in $config.shopNames){$knownNames[($name.Normalize([Text.NormalizationForm]::FormD) -replace '[\u0300-\u036f]','' -replace '[^a-zA-Z]','').ToLowerInvariant()]=$true}}
   $sequence=$null;$sequenceIndex=-1;$sequenceUntil=0L;$sequenceChangedAt=0L
   if($ShopFixture -and $FixtureSequence){$sequence=Get-Content -LiteralPath $FixtureSequence -Raw|ConvertFrom-Json}
@@ -494,7 +496,31 @@ public class ZyonWindows {
             $lastRead[$i]=$capturedAt
             if($knownNames.Count -gt 0){
               $known=$false
-              foreach($line in ($readNames[$i] -split "`n")){if($knownNames[($line.Normalize([Text.NormalizationForm]::FormD) -replace '[\u0300-\u036f]','' -replace '[^a-zA-Z]','').ToLowerInvariant()]){$known=$true;break}}
+              $ambiguous=$false
+              foreach($line in ($readNames[$i] -split "`n")){
+                $normalized=($line.Normalize([Text.NormalizationForm]::FormD) -replace '[\u0300-\u036f]','' -replace '[^a-zA-Z]','').ToLowerInvariant()
+                if($knownNames[$normalized]){
+                  $known=$true
+                  $ambiguous=$ambiguousNames.ContainsKey($normalized)
+                  break
+                }
+              }
+              if($ambiguous){
+                # The shop title can be shared by distinct variants. Read their
+                # trait labels only on these cards, below the badge lane.
+                $traitTop=($cardTop-$bounds.Y)+[int]($cardHeight*.40)
+                $traitWidth=[int]($slotWidth*.95)
+                $traitHeight=($textTop-$bounds.Y)-$traitTop
+                if($traitWidth -gt 0 -and $traitHeight -gt 0){
+                  $traitBitmap=New-Object System.Drawing.Bitmap(($traitWidth*2),($traitHeight*2))
+                  $traitGraphics=[System.Drawing.Graphics]::FromImage($traitBitmap)
+                  try {
+                    $traitGraphics.DrawImage($frame,[System.Drawing.Rectangle]::new(0,0,($traitWidth*2),($traitHeight*2)),[System.Drawing.Rectangle]::new(($left-$bounds.X+$i*$slotWidth),$traitTop,$traitWidth,$traitHeight),[System.Drawing.GraphicsUnit]::Pixel)
+                    $traitText=Read-ZyonBitmap $traitBitmap
+                    foreach($line in $traitText.Lines){$readNames[$i]+=$line.Text+"`n"}
+                  }finally{$traitGraphics.Dispose();$traitBitmap.Dispose()}
+                }
+              }
               # A fading/unknown name is retried after120ms, not held for2s.
               if(-not $known){
                 if($replacements[$i]){$cachedNames[$i]=''}

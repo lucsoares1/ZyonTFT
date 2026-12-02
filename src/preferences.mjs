@@ -1,4 +1,6 @@
 // Both browser storage and Electron preferences must pass through this migration.
+import { ACTIVE_SET_REVISION, compatiblePlan } from "./season-catalog.mjs";
+
 export function migrateSaved(value, defaults, catalog, revision) {
   if (!value || !Array.isArray(value.comps)) return defaults;
   const ids = new Set(catalog.map((c) => c.id));
@@ -6,7 +8,11 @@ export function migrateSaved(value, defaults, catalog, revision) {
     ids.has(id)
       ? id
       : catalog.find((c) => c.name.replaceAll(" ", "") === id)?.id;
+  const activeSeason = revision === ACTIVE_SET_REVISION;
+  const byId = Object.fromEntries(catalog.map(champion => [champion.id, champion]));
+  const usable = (comp) => !activeSeason || compatiblePlan(comp, byId);
   const convert = (comp) => {
+    if (activeSeason && comp.style === "Personalizada") return comp;
     const champions = [
       ...new Set((comp.champions || []).map(canonical).filter(Boolean)),
     ];
@@ -56,6 +62,7 @@ export function migrateSaved(value, defaults, catalog, revision) {
   const custom = value.comps
     .filter(
       (c) =>
+        (!activeSeason || c.style === "Personalizada" || c.source?.set === 19) &&
         !isOriginalDemo(c) &&
         (!stale ||
           legacy[c.id] ||
@@ -86,15 +93,15 @@ export function migrateSaved(value, defaults, catalog, revision) {
       version: 2,
       dataRevision: revision,
     };
-  const active = comps.some((c) => c.id === remap(value.active))
+  const active = comps.some((c) => c.id === remap(value.active) && usable(c))
     ? remap(value.active)
-    : comps[0].id;
+    : (comps.find(usable) || defaults.comps[0]).id;
   const pinned =
     value.pinned === null
       ? null
-      : comps.some((c) => c.id === remap(value.pinned))
+      : comps.some((c) => c.id === remap(value.pinned) && usable(c))
         ? remap(value.pinned)
-        : comps[0].id;
+        : activeSeason ? null : comps[0].id;
   const selected =
     pinned === remap(value.pinned)
       ? (value.selected || []).map(canonical).filter(Boolean)

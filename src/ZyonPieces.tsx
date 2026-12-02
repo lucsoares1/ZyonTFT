@@ -67,7 +67,7 @@ export function CompactRoster({comp, framedItems = false, lazy = false}:{comp:Co
     {flex.length>0&&<div className="zy-flex-group"><span className="zy-roster-label">Flex</span><UnitStrip comp={{...comp,items:{},stars:{}}} ids={flex} showStars lazy={lazy}/></div>}
   </div>;
 }
-export function CompFace({comp,onOpen,onPin,onAugments,onDelete,preview=false,expanded=false,pinned=false,lazyRoster=false,children}:{comp:Comp;onOpen:()=>void;onPin?:()=>void;onAugments:()=>void;onDelete?:()=>void;preview?:boolean;expanded?:boolean;pinned?:boolean;lazyRoster?:boolean;children?:ReactNode}) {
+export function CompFace({comp,onOpen,onPin,onAugments,onDelete,expanded=false,pinned=false,lazyRoster=false,children}:{comp:Comp;onOpen:()=>void;onPin?:()=>void;onAugments:()=>void;onDelete?:()=>void;expanded?:boolean;pinned?:boolean;lazyRoster?:boolean;children?:ReactNode}) {
   const styleKind = comp.style.startsWith('Fast') ? 'fast' : comp.style.startsWith('Slow roll') ? 'reroll' : 'other';
   const StyleIcon = styleKind === 'fast' ? Zap : styleKind === 'reroll' ? RefreshCw : Layers3;
   function handleCardClick(event: MouseEvent<HTMLDivElement>) {
@@ -76,7 +76,7 @@ export function CompFace({comp,onOpen,onPin,onAugments,onDelete,preview=false,ex
   }
   return <div className="zy-comp-face zy-compact-face zy-reference-face zy-library-card" onClick={handleCardClick}>
     <div className="zy-reference-art" data-carry={comp.carry}>
-      <div className="zy-library-art-window"><img src={preview ? portrait(comp.carry) : splash(comp.carry)} alt="" draggable={false} loading="lazy"/></div>
+      <div className="zy-library-art-window"><img src={portrait(comp.carry)} alt="" draggable={false} loading="lazy"/></div>
     </div>
     <div className="zy-library-card-identity">
       <button type="button" className="zy-comp-title" aria-expanded={expanded} aria-label={`${expanded?'Recolher':'Expandir'} ${comp.name}`} onClick={event=>{event.stopPropagation();onOpen();}}>
@@ -94,10 +94,7 @@ export function CompFace({comp,onOpen,onPin,onAugments,onDelete,preview=false,ex
       <TraitRail comp={comp} library/>
       <CompactAugments comp={comp} onOpen={onAugments}/>
     </div>
-    {preview && !onPin ? <button type="button" className="zy-comp-select zy-library-card-pin" aria-expanded={expanded} onClick={onOpen}>
-      <Layers3 size={25} aria-hidden="true" />
-      <span>{expanded ? "Recolher" : "Ver detalhes"}</span>
-    </button> : <div className="zy-library-pin-actions">
+    <div className="zy-library-pin-actions">
       <button type="button" className={`zy-comp-select zy-library-card-pin ${pinned?'is-pinned':''}`} aria-pressed={pinned}
         aria-label={pinned?`Remover ${comp.name} do overlay`:`Selecionar ${comp.name} para o overlay`}
         title={pinned?'Comp fixada no overlay · Clique para remover':'Fixar comp no overlay'}
@@ -109,6 +106,6 @@ export function CompFace({comp,onOpen,onPin,onAugments,onDelete,preview=false,ex
         aria-label={`Excluir composição ${comp.name}`} title="Excluir composição" onClick={onDelete}>
         <Trash2 size={14} aria-hidden="true" />
       </button>}
-    </div>}
+    </div>
   </div>;
 }

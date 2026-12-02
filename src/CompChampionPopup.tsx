@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Coins } from "lucide-react";
-import { allItems, byId, dataset, initialComps, splash, traitIcon, useNativeSeason, type Comp } from "./data";
+import { allItems, byId, dataset, initialComps, splash, traitIcon, applyCatalogData, type Comp } from "./data";
 import { CompChampionHover } from "./comp-champion-hover";
 import { indexItemRecommendations, recommendItems } from "./item-recommendations.mjs";
 import { Items, ItemTooltip } from "./TftPanels";
@@ -132,7 +132,7 @@ function NativeChampionPopup({ championId, compId, token }: { championId: string
     let cancelled = false;
     void window.zyon?.getState().then(state => {
       if (cancelled) return;
-      useNativeSeason(state.previewSeason);
+      applyCatalogData(state.seasonCatalog);
       setIndex(indexItemRecommendations(state.saved?.comps || initialComps, allItems, {
         ...dataset, championStatistics: state.championStatistics,
       }));
@@ -170,7 +170,7 @@ export function NativeOverlayTooltip() {
       if (value) {
         const state = await window.zyon?.getState();
         if (!receiving || version !== loadVersion) return;
-        useNativeSeason(state?.previewSeason);
+        applyCatalogData(state?.seasonCatalog);
       }
       if (receiving) setContent(value);
     };

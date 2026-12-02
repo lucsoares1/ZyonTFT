@@ -22,7 +22,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { byId, portrait, splash, useNativeSeason, type Comp } from "./data";
+import { byId, portrait, splash, applyCatalogData, type Comp } from "./data";
 import { BoardPanel, UnitStrip } from "./TftPanels";
 import { OverlayRoster } from "./OverlayRoster";
 import { currentGold, currentLevel } from "./hud-reading.mjs";
@@ -30,7 +30,7 @@ import {BrandMark} from "./Brand";
 import {OverlayPlanner} from './OverlayPlanner';
 import {SocialPanel} from './SocialPanel';
 import {OverlayComps} from './OverlayComps';
-import {ModularPanel,OverlayLauncher} from './ModularOverlay';
+import {OverlayLauncher} from './ModularOverlay';
 import {PerformanceSource,CarryBuildStats} from './CompPerformance';
 import { CompTierBadge } from "./CompTier";
 import { ItemRecipe } from "./CompGuide";
@@ -132,13 +132,13 @@ function Faces({
   );
 }
 
-export default function GameGuide({launcher=false}:{launcher?:boolean} = {}) {
+export default function GameGuide() {
   const [state, setState] = useState<any>(null);
   useEffect(() => {
     document.body.classList.add("overlay-body");
     document.documentElement.classList.add("overlay-root");
     const accept = (next: any) => {
-      useNativeSeason(next?.previewSeason);
+      applyCatalogData(next?.seasonCatalog);
       setState(next);
     };
     window.zyon?.getState().then(accept);
@@ -156,7 +156,7 @@ export default function GameGuide({launcher=false}:{launcher?:boolean} = {}) {
       value={state.catalogTiers || pivotSnapshot.tiers}
     >
       <PivotAugmentContext.Provider value={state.catalogAugments||augmentCatalog(pivotSnapshot)}>
-      {launcher?<OverlayLauncher state={state} renderGuide={guideState=><LiveGuide state={guideState}/>}/>:<ModularPanel state={state} renderGuide={guideState=><LiveGuide state={guideState}/>}/>}
+      <OverlayLauncher state={state} renderGuide={guideState=><LiveGuide state={guideState}/>}/>
       </PivotAugmentContext.Provider>
     </PivotTiersContext.Provider>
   );

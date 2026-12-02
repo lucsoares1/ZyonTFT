@@ -440,7 +440,7 @@ export function LevelGuide({
         Roteiro sugerido pelo Zyon a partir das informações manuais. Não lê seu
         tabuleiro ou a reserva dos adversários.{" "}
         <a href={shopRules.source} target="_blank" rel="noreferrer">
-          Chances da loja · Set 18 / {shopRules.patch}
+          Chances da loja por custo
         </a>
       </footer>
     </section>

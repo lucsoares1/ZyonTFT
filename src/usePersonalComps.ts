@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { byId, initialComps, type Comp } from "./data";
+import { type Comp } from "./data";
 import { bindPersonalComps, changePersonalComps, isPersonalComp, queuePersonalComps, receivePersonalComps, visiblePersonalComps } from "./personal-comps.mjs";
 
 export type PersonalCompRow = { id: string; revision: string; plan: Comp | null };
@@ -17,12 +17,8 @@ function restoreCache(key: string): Cache | null {
   return null;
 }
 
-function usablePlans(state: Cache): Comp[] {
-  return visiblePersonalComps(state).filter((plan: Comp) => isPersonalComp(plan) && typeof plan.name === "string" && Array.isArray(plan.champions)).map((plan: Comp) => {
-    const champions = plan.champions.filter(id => typeof id === "string" && Object.hasOwn(byId, id));
-    return champions.length === plan.champions.length && Object.hasOwn(byId, plan.carry)
-      ? plan : { ...plan, champions, carry: champions[0] || initialComps[0].carry };
-  });
+function savedPersonalPlans(state: Cache): Comp[] {
+  return visiblePersonalComps(state).filter((plan: Comp) => isPersonalComp(plan) && typeof plan.name === "string" && Array.isArray(plan.champions));
 }
 
 export function usePersonalComps<T extends SavedPlans>(owner: string | undefined, hydrated: boolean, saved: T, setSaved: Dispatch<SetStateAction<T>>, catalog: Comp[]) {
@@ -47,7 +43,7 @@ export function usePersonalComps<T extends SavedPlans>(owner: string | undefined
     session.current = account;
     setBound(account);
     setStatus("loading");
-    setSaved(previous => bindPersonalComps(previous, owner, usablePlans(account.cache), originals.current) as T);
+    setSaved(previous => bindPersonalComps(previous, owner, savedPersonalPlans(account.cache), originals.current) as T);
     return () => { account.stopped = true; session.current = null; };
   }, [owner, hydrated, sync, setSaved]);
 
@@ -77,11 +73,11 @@ export function usePersonalComps<T extends SavedPlans>(owner: string | undefined
             setStatus("offline");
             return;
           }
-          const prior = usablePlans(account.cache);
+          const prior = savedPersonalPlans(account.cache);
           const result = receivePersonalComps(account.cache, received.rows);
           account.cache = result.state as Cache;
           localStorage.setItem(account.key, JSON.stringify(account.cache));
-          const plans = usablePlans(account.cache);
+          const plans = savedPersonalPlans(account.cache);
           setSaved(current => {
             if (current.personalCompOwner !== account.owner) return current;
             // Preserve edits queued in React while this response was being applied.

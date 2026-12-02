@@ -138,15 +138,6 @@
 .game-guide.zy-native-reference .social-native .social-heading h2 { font-size: 25px; }
 .game-guide.zy-native-reference .social-native .duo-plan-pair article { padding: 14px; }
 .game-guide.zy-native-reference .social-native .duo-team-roster img { width: 36px; height: 36px; }
-.entry-screen { background: #080a0e; }
-.entry-screen::before { background: linear-gradient(132deg,transparent 65%,#14192366 65%,#14192366 72%,transparent 72%); }
-.entry-screen .entry-access { background: #11161f; border-color: #293342; border-radius: 16px; box-shadow: none; }
-.entry-screen :is(.entry-mode,.entry-input,.entry-name-field,.entry-account-mark,.entry-board-caption) { background: #111722; border-color: #303b4e; box-shadow: none; }
-.entry-screen :is(.entry-world h1 em,.entry-features svg) { color: #60b5ff; }
-.entry-screen .entry-art { opacity: .12; }
-.entry-screen .entry-mode button[aria-pressed=true] { background: #133252; color: #8acaff; }
-.entry-screen .entry-submit { background: #2497ff; border-color: #57aeff; color: #07111e; box-shadow: none; }
-.entry-screen .entry-submit:hover:not(:disabled) { background: #60b5ff; color: #07111e; }
 .studio-dialog { background: #11161f; border-color: #303b4e; }
 .workspace-v4.zyon-reimagined :is(.sources-panel>section,.help-panel,.help-step,.account-profile,.account-card,.profile-section) { background: #10151e; border-color: #293342; }
 .workspace-v4.zyon-reimagined .studio-pin,

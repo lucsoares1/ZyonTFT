@@ -12,7 +12,7 @@ test('stale editions, foreign champion sets, unknown items and insufficient samp
 
 test('Set 19 item rankings prefer MetaTFT and accept cached combinable items', () => {
   const { data, patch, sources } = read('set19');
-  const id = 'DA_Aphelios19';
+  const id = 'DA_Galio19';
   const meta = sources.MetaTFT.championStatistics[id];
   const blitz = sources.Blitz.championStatistics[id];
   const items = data.items.map(item => item.category === 'Completo' ? {...item, category: 'Combinável'} : item);

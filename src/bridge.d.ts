@@ -9,8 +9,6 @@ declare global {
       getUpdate: () => Promise<any>;
       updateAction: (action: 'check'|'download'|'install') => Promise<any>;
       onUpdate: (callback: (state: any) => void) => () => void;
-      set19Pin?: (id: string | null) => Promise<{ pinned?: string | null; error?: string }>;
-      set19Catalog?: (action: "get" | "refresh" | "manual") => Promise<import("./set19-types").PreviewStatus | null>;
       getCatalog: () => Promise<any>;
       refreshCatalog: (force?: boolean) => Promise<any>;
       chooseBuild: (id: string) => Promise<boolean>;
@@ -41,7 +39,7 @@ declare global {
         value?: string | boolean;
       }) => Promise<any>;
       setOverlay: (enabled: boolean) => Promise<boolean>;
-      overlayAction: (action: {type:'toggle'|'open'|'close'|'pin'|'unpin'|'hidePanels'|'openMain'|'summaryToggle'|'details'|'library'|'setPresentation'|'layoutReady';panel?:'comp'|'champions'|'duo'|'status';value?:'floating'|'integrated';reducedMotion?:boolean}) => Promise<any>;
+      overlayAction: (action: {type:'toggle'|'open'|'close'|'hidePanels'|'openMain'|'summaryToggle'|'details'|'library'|'layoutReady';panel?:'comp'|'champions'|'duo'|'status';reducedMotion?:boolean}) => Promise<any>;
       targetAction: (action: {list:'buy'|'requests';type:'set'|'remove'|'toggle';id:string;goal?:1|3|9;priority?:0|1|2}) => Promise<any>;
       setReader: (enabled: boolean) => Promise<boolean>;
       displays: () => Promise<any[]>;

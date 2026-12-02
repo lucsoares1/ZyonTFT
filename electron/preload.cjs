@@ -12,8 +12,6 @@ contextBridge.exposeInMainWorld("zyon", {
   getUpdate: () => ipcRenderer.invoke('update:get'),
   updateAction: (action) => ipcRenderer.invoke('update:action', action),
   onUpdate: (callback) => listen('update:changed', callback),
-  set19Pin: (id) => ipcRenderer.invoke("catalog:set19-pin", id),
-  set19Catalog: (action) => ipcRenderer.invoke("catalog:set19", action),
   getCatalog: () => ipcRenderer.invoke("catalog:get"),
   refreshCatalog: (force = false) =>
     ipcRenderer.invoke("catalog:refresh", force),

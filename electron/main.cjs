@@ -47,24 +47,21 @@ const { PurchaseTracker } = require("./purchase-tracker.cjs");
 const {SocialService}=require('./social-service.cjs');
 const {readBootId,bindSessionEnd}=require('./duo-lifecycle.cjs');
 const {SocialNoticeTracker}=require('./social-notices.cjs');
-const {shopOnlyPlacement}=require('./guide-layout.cjs');
-const {normalizeOverlayLayout,overlayAction:changeOverlayLayout,moduleBounds}=require('./overlay-modules.cjs');
+const {normalizeOverlayLayout,overlayAction:changeOverlayLayout,launcherBounds}=require('./overlay-modules.cjs');
 const {normalizeShopTargets,editShopTargets}=require('./shop-targets.cjs');
 const {itemTooltipBounds}=require('./item-tooltip.cjs');
 const {selectDisplay,displaySignature}=require('./display-selection.cjs');
 const {chooseGuideComposition,guardCompositionPublication,commitPlannerComposition}=require('./guide-selection.cjs');
 const socialNotices=new SocialNoticeTracker();
 const {UpdateService}=require('./update-service.cjs');
-let planTools,socialService,updateService,set19Pin;
-const currentPreviewComp = () => set19Pin?.current(state.social?.user?.id);
-const currentPreviewId = () => set19Pin?.idFor(state.social?.user?.id) || null;
-const previewShopSuppressed = () => set19Pin?.suppressShop(state.social?.user?.id);
-const { champions } = require("../src/generated/catalog.json");
+let planTools,socialService,updateService,seasonCatalog;
+const { data: bundledSeasonData } = require("../src/generated/set19.json");
+const champions = [...bundledSeasonData.champions];
 const championById=Object.fromEntries(champions.map(c=>[c.id,c]));
 const shopModule = import("../src/shop.mjs");
 let recognizeShopNames;
-shopModule.then(module=>{recognizeShopNames=module.recognizeNames;});
-const purchases = new PurchaseTracker(champions);
+let shopAmbiguousNames;
+let purchases = new PurchaseTracker(champions);
 const {MatchEndTracker}=require("./match-end.cjs");
 const matchEnd=new MatchEndTracker();
 const {MatchStartTracker}=require('./match-start.cjs');
@@ -89,9 +86,8 @@ let levelJob = 0,
   levelBusy = false;
 let mainWindow,
   overlayWindow,
-  guideWindow,
+  backdropWindow,
   launcherWindow,
-  pinnedWindow,
   readerProcess,
   staleTimer,
   saveTimer;
@@ -192,23 +188,27 @@ function validRect(r) {
 function mainSender(event) {
   return mainWindow && event.sender === mainWindow.webContents;
 }
-function panelSender(event) { return [guideWindow,pinnedWindow].some(window=>window&&!window.isDestroyed()&&event.sender===window.webContents)||Boolean(state.overlayLayout?.presentation==='integrated'&&state.overlayLayout.activePanel&&launcherWindow&&!launcherWindow.isDestroyed()&&event.sender===launcherWindow.webContents); }
-function overlaySender(event) { return panelSender(event)||Boolean(launcherWindow&&!launcherWindow.isDestroyed()&&event.sender===launcherWindow.webContents); }
+function overlaySender(event) {
+  return launcherWindow && !launcherWindow.isDestroyed() && event.sender === launcherWindow.webContents;
+}
+function panelSender(event) {
+  return Boolean(state.overlayLayout.activePanel && overlaySender(event));
+}
 let publishedShopSlots='[]';
 function stampShop(){
   const key=JSON.stringify([state.slots,state.shopRect,state.shopCards]);
   if(key!==publishedShopSlots){state.shopRevision=(state.shopRevision||0)+1;publishedShopSlots=key;}
 }
-function broadcast() {
+function broadcast(catalogChanged = false) {
   stampShop();
-  const projected = set19Pin?.project(state) || state;
-  for (const window of [mainWindow, overlayWindow, guideWindow, launcherWindow, pinnedWindow])
+
+  for (const window of [mainWindow, overlayWindow, launcherWindow])
     if (window && !window.isDestroyed())
-      window.webContents.send("state:update", window === mainWindow ? {...state, set19Pinned: currentPreviewId()} : projected);
+      window.webContents.send("state:update", catalogChanged ? {...state, seasonCatalog: {data:seasonCatalog.data, patch:seasonCatalog.patch, revision:seasonCatalog.revision}} : state);
 }
 function broadcastShop(){
   stampShop();
-  if(!previewShopSuppressed()&&overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('shop:update',{slots:state.slots,shopRect:state.shopRect,shopCards:state.shopCards,shopRevision:state.shopRevision,shopLatencyMs:state.shopLatencyMs,shopCapturedAt:state.shopCapturedAt});
+  if(overlayWindow&&!overlayWindow.isDestroyed())overlayWindow.webContents.send('shop:update',{slots:state.slots,shopRect:state.shopRect,shopCards:state.shopCards,shopRevision:state.shopRevision,shopLatencyMs:state.shopLatencyMs,shopCapturedAt:state.shopCapturedAt});
 }
 function save() {
   if (!state.saved) return;
@@ -227,9 +227,8 @@ function queueSave() {
 }
 function publishGuideTab() {
   mainWindow?.webContents.send('game:update',{gameSession:state.gameSession});
-  for (const window of [launcherWindow, guideWindow, pinnedWindow]) {
-    if (window && !window.isDestroyed()) window.webContents.send('game:update',{tab:state.gameSession.tab});
-  }
+  if (launcherWindow && !launcherWindow.isDestroyed())
+    launcherWindow.webContents.send("game:update", { tab: state.gameSession.tab });
 }
 function applyWorkingPlan(){
   const base=state.baseGuideComp;
@@ -265,13 +264,11 @@ function loadWindow(window, view = "") {
 function chosenDisplay() {
   return selectDisplay(screen.getAllDisplays(),screen.getPrimaryDisplay(),state.displayId);
 }
-function guideBounds() {
-  return currentModuleBounds(state.overlayLayout.activePanel||'comp');
+function currentModuleBounds() {
+  const safeTop = Math.min(state.rect?.y || 0.858, (validLevelRect(state.levelRect) ? state.levelRect : defaultLevelRect(state.rect)).y);
+  return launcherBounds(chosenDisplay().bounds, state.overlayLayout, safeTop, state.guideComp?.champions?.length || 0);
 }
-function currentModuleBounds(panel=null) {
-  return moduleBounds(chosenDisplay().bounds,state.overlayLayout,panel,Math.min(state.rect?.y||0.858,(validLevelRect(state.levelRect)?state.levelRect:defaultLevelRect(state.rect)).y),{summaryChampions:(currentPreviewComp() || state.guideComp)?.champions?.length||0});
-}
-let expectedGuideBounds,guideMoveTimer,integratedResizeTimer;
+let guideMoveTimer, integratedResizeTimer;
 let currentDisplaySignature;
 let itemTooltipWindow,itemTooltipData,itemTooltipSequence=0;
 function hideItemTooltip(){
@@ -289,7 +286,7 @@ function positionItemTooltip(height=180){
 }
 function showItemTooltip(action){
   if(!launcherWindow?.isVisible()||typeof action.id!=='string'||!Number.isFinite(action.x))return false;
-  const comp=(currentPreviewComp() || state.guideComp);
+  const comp=state.guideComp;
   const kind=action.kind??'item';
   if(!comp||state.overlayLayout.summaryCollapsed)return false;
   if(kind==='champion'){
@@ -309,35 +306,20 @@ function showItemTooltip(action){
   return true;
 }
 function positionGuide() {
-  if (state.overlayLayout.activePanel && guideWindow && !guideWindow.isDestroyed()) {
-    expectedGuideBounds=guideBounds();
-    guideWindow.setResizable(false);
-    const current=guideWindow.getBounds();
-    if(['x','y','width','height'].some(key=>current[key]!==expectedGuideBounds[key]))guideWindow.setBounds(expectedGuideBounds);
-  }
-  for(const [window,panel] of [[launcherWindow,null],[pinnedWindow,state.overlayLayout.pinnedPanel]]){
-    if(window&&!window.isDestroyed()&&(window===launcherWindow||panel)){
-      const bounds=currentModuleBounds(panel);
-      if(window===launcherWindow&&state.overlayLayout.presentation==='integrated'){
-        const current=window.getBounds();
-        if(['x','y','width'].some(key=>current[key]!==bounds[key]))window.setBounds({...bounds,height:current.height});
-        continue;
-      }
-      if(window===launcherWindow)clearTimeout(integratedResizeTimer);
-      if(['x','y','width','height'].some(key=>window.getBounds()[key]!==bounds[key])){
-        window.setBounds(bounds);
-      }
-    }
-  }
+  if (!launcherWindow || launcherWindow.isDestroyed()) return;
+  const bounds = currentModuleBounds();
+  const current = launcherWindow.getBounds();
+  if (["x", "y", "width"].some(key => current[key] !== bounds[key]))
+    launcherWindow.setBounds({ ...bounds, height: current.height });
 }
 function animateIntegratedBounds(reducedMotion=false){
   clearTimeout(integratedResizeTimer);
   const window=launcherWindow;
-  if(!window||window.isDestroyed()||state.overlayLayout.presentation!=='integrated')return;
+  if(!window||window.isDestroyed())return;
   const initial=window.getBounds(),target=currentModuleBounds();
   const started=performance.now(),duration=reducedMotion||state.graphicsPreferences?.graphicsMode==='performance'?0:260;
   function frame(){
-    if(quitting||window.isDestroyed()||state.overlayLayout.presentation!=='integrated')return;
+    if(quitting||window.isDestroyed())return;
     const progress=duration?Math.min(1,(performance.now()-started)/duration):1;
     const eased=progress*progress*(3-2*progress);
     window.setBounds({...target,height:Math.round(initial.height+(target.height-initial.height)*eased)});
@@ -378,21 +360,6 @@ function updateGame(action) {
   broadcast();
   return state.gameSession;
 }
-let shopOnlyTransition=false;
-async function toggleShopOnly(){
-  if(shopOnlyTransition)return false;
-  if(!guideWindow||guideWindow.isDestroyed()||!accountReady())return false;
-  shopOnlyTransition=true;
-  try{
-  const window=guideWindow;
-  let offset;
-  try{offset=await window.webContents.executeJavaScript("(()=>{const r=document.querySelector('[data-guide-shop-toggle]')?.getBoundingClientRect();return r?{x:r.x+r.width/2,y:r.y+r.height/2}:null})()");}catch{}
-  if(window.isDestroyed())return false;
-  if(offset){const zoom=window.webContents.getZoomFactor();offset={x:offset.x*zoom,y:offset.y*zoom};}
-  const placement=shopOnlyPlacement(chosenDisplay().bounds,state.gameSession,window.getBounds(),offset);
-  return updateGame({type:'shop-only',placement});
-  }finally{shopOnlyTransition=false;}
-}
 function selectGuideComposition(id,showNow=false){
   const next=chooseGuideComposition(state,id,planTools.effectiveComp,championById);
   if(!next)return false;
@@ -402,13 +369,12 @@ function selectGuideComposition(id,showNow=false){
   mainWindow?.webContents.send('guide:build',{id,revision:state.compSelectionRevision});
   return true;
 }
-function rememberModulePosition(window, panel) {
+function rememberModulePosition(window) {
   const bounds=window.getBounds(),display=chosenDisplay().bounds;
-  const expected=currentModuleBounds(panel);
+  const expected=currentModuleBounds();
   if(['x','y'].every(key=>bounds[key]===expected[key]))return;
   const position={x:bounds.x-display.x,y:bounds.y-display.y};
-  if(panel)state.overlayLayout.panels[panel]=position;
-  else state.overlayLayout.launcherPosition=position;
+  state.overlayLayout.launcherPosition=position;
   clearTimeout(guideMoveTimer);
   guideMoveTimer=setTimeout(()=>{save();broadcast();},120);
 }
@@ -445,62 +411,54 @@ function trackLauncherPointer(window) {
   });
   window.once('closed', stop);
 }
-function createModuleWindow(view,panel) {
-  const bounds=currentModuleBounds(panel);
-  const isLauncher=view==='launcher';
-  if(view==='launcher'&&state.overlayLayout.presentation==='integrated')bounds.height=state.guideComp&&!state.overlayLayout.summaryCollapsed?196:42;
-  const window=new BrowserWindow({
+function createLauncherWindow() {
+  const bounds = currentModuleBounds();
+  bounds.height = state.guideComp && !state.overlayLayout.summaryCollapsed ? 196 : 42;
+  const window = new BrowserWindow({
     ...bounds,
-    frame:false,transparent:isLauncher,backgroundColor:isLauncher?'#00000000':'#11161f',alwaysOnTop:true,skipTaskbar:true,
+    frame:false,transparent:true,backgroundColor:'#00000000',alwaysOnTop:true,skipTaskbar:true,
     focusable:true,show:false,hasShadow:false,resizable:false,movable:true,
     webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:false}
   });
   window.setAlwaysOnTop(true,'screen-saver');
   window.setContentProtection(false);
   window.setIgnoreMouseEvents(backgroundTest,{forward:true});
-  if(isLauncher){
-    window.on('resize',hideItemTooltip);
-    trackLauncherPointer(window);
-  }
-  window.on('move',()=>{
-    if(view==='launcher')hideItemTooltip();
-    const currentPanel=view==='panel'?state.overlayLayout.pinnedPanel:state.overlayLayout.activePanel;
-    if(view==='launcher'||currentPanel)rememberModulePosition(window,view==='launcher'?null:currentPanel);
+  window.on('resize',hideItemTooltip);
+  trackLauncherPointer(window);
+  window.on('move', () => {
+    hideItemTooltip();
+    rememberModulePosition(window);
   });
   window.once('ready-to-show',()=>{
     if(backgroundTest)window.setIgnoreMouseEvents(true,{forward:true});
     if(!quitting){syncOverlayVisibility();broadcast();}
   });
-  loadWindow(window,view);
+  loadWindow(window, 'launcher');
   return window;
 }
 function showGuide() {
-  if(!launcherWindow||launcherWindow.isDestroyed())launcherWindow=createModuleWindow('launcher',null);
-  if(state.overlayLayout.presentation!=='integrated'&&state.overlayLayout.activePanel&&(!guideWindow||guideWindow.isDestroyed()))guideWindow=createModuleWindow('guide',state.overlayLayout.activePanel);
-  if(state.overlayLayout.presentation!=='integrated'&&state.overlayLayout.pinnedPanel&&(!pinnedWindow||pinnedWindow.isDestroyed()))pinnedWindow=createModuleWindow('panel',state.overlayLayout.pinnedPanel);
+  if (!launcherWindow || launcherWindow.isDestroyed()) launcherWindow = createLauncherWindow();
   positionGuide();
   syncOverlayVisibility();
 }
-let lastVisiblePanels=null;
+let lastVisiblePanel = null;
 function performOverlayAction(action) {
   if(action?.type==='layoutReady'){animateIntegratedBounds(action.reducedMotion===true);return {ok:true};}
   hideItemTooltip();
   if(action?.type==='openMain'){showMainWindow();return {ok:true};}
-  if(!['open','toggle','close','pin','unpin','hidePanels','summaryToggle','details','library','setPresentation'].includes(action?.type))return false;
+  if(!['open','toggle','close','hidePanels','summaryToggle','details','library'].includes(action?.type))return false;
   const navigating=action.type==='details'||action.type==='library';
   const layout=state.overlayLayout;
   if(navigating){
     state.gameSession=changeSession(state.gameSession,{type:'tab',value:action.type==='library'?'comps':'team'});
     if(state.saved)state.saved.gameSession=state.gameSession;
-    const openCompWindow=layout.presentation==='integrated'
-      ? layout.activePanel==='comp' && launcherWindow
-      : layout.pinnedPanel==='comp' ? pinnedWindow : layout.activePanel==='comp' && guideWindow;
+    const openCompWindow = layout.activePanel === 'comp' && launcherWindow;
     if(openCompWindow && !openCompWindow.isDestroyed() && openCompWindow.isVisible()){
       publishGuideTab();queueSave();
       return {ok:true,overlayLayout:layout};
     }
   }
-  if(action.type==='hidePanels')lastVisiblePanels={...state.overlayLayout};
+  if(action.type==='hidePanels')lastVisiblePanel=layout.activePanel;
   state.overlayLayout=changeOverlayLayout(state.overlayLayout,action);
   showGuide();
   if(navigating)queueSave();else save();
@@ -508,6 +466,30 @@ function performOverlayAction(action) {
   return {ok:true,overlayLayout:state.overlayLayout};
 }
 function accountReady(){return Boolean(state.social?.user&&state.social?.profile);}
+function syncPanelBackdrop(visible, raise) {
+  if (visible) {
+    const bounds = chosenDisplay().bounds;
+    if (!backdropWindow || backdropWindow.isDestroyed()) {
+      backdropWindow = new BrowserWindow({
+        ...bounds,
+        frame: false,
+        backgroundColor: "#000000",
+        opacity: 0.28,
+        focusable: false,
+        show: false,
+        skipTaskbar: true,
+        hasShadow: false,
+        resizable: false,
+        movable: false,
+        webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+      });
+      backdropWindow.setIgnoreMouseEvents(true);
+    } else if (["x", "y", "width", "height"].some(key => backdropWindow.getBounds()[key] !== bounds[key])) {
+      backdropWindow.setBounds(bounds);
+    }
+  }
+  syncOverlayWindows([backdropWindow], visible, { raise });
+}
 function syncOverlayVisibility({ raise = false } = {}) {
   state.gameForeground = overlayGate.foreground;
   // Missing OCR is not evidence that the game ended. Keep an attached guide
@@ -526,11 +508,11 @@ function syncOverlayVisibility({ raise = false } = {}) {
   }
   const manualGuide = manualGuideRequested && !quitting && accountReady() && overlayEnabled;
   if (visible) manualGuideRequested = false;
-  syncOverlayWindows([overlayWindow], visible && !previewShopSuppressed() && Boolean(state.pinned||state.shopTargets.buy.length||state.shopTargets.requests.length), { raise });
+  const menuVisible = (visible || manualGuide) && Boolean(state.overlayLayout.activePanel);
+  syncPanelBackdrop(menuVisible, raise);
+  syncOverlayWindows([overlayWindow], visible && Boolean(state.pinned||state.shopTargets.buy.length||state.shopTargets.requests.length), { raise });
   syncOverlayWindows([launcherWindow], visible || manualGuide, { raise });
-  if(!visible&&!manualGuide)hideItemTooltip();
-  syncOverlayWindows([guideWindow], state.overlayLayout.presentation!=='integrated' && (visible || manualGuide) && Boolean(state.overlayLayout.activePanel), { raise });
-  syncOverlayWindows([pinnedWindow], state.overlayLayout.presentation!=='integrated' && (visible || manualGuide) && Boolean(state.overlayLayout.pinnedPanel), { raise });
+  if (!visible && !manualGuide) hideItemTooltip();
 }
 function ensureAutomaticReader() {
   if (
@@ -543,7 +525,7 @@ function ensureAutomaticReader() {
     setReader(true, { automatic: true });
 }
 function guideNativeHandle() {
-  return [launcherWindow,guideWindow,pinnedWindow].filter(window=>window&&!window.isDestroyed()).map(window=>{
+  return [launcherWindow].filter(window=>window&&!window.isDestroyed()).map(window=>{
     const handle=window.getNativeWindowHandle();
     return handle.length===8?handle.readBigUInt64LE().toString():String(handle.readUInt32LE());
   });
@@ -679,9 +661,8 @@ function setOverlay(enabled, { automatic = false } = {}) {
   overlayEnabled = enabled;
   if (!enabled) {
     overlayWindow?.hide();
-    guideWindow?.hide();
+    backdropWindow?.hide();
     launcherWindow?.hide();
-    pinnedWindow?.hide();
     mainWindow?.webContents.send("overlay:status", false);
     return false;
   }
@@ -978,6 +959,7 @@ function setReader(enabled, { automatic = false } = {}) {
       },
       scale: display.scaleFactor,
       shopNames:champions.flatMap(c=>[c.name,...(c.aliases||[])]),
+      shopAmbiguousNames:shopAmbiguousNames(champions),
     }),
   );
   readerProcess = spawn(
@@ -1108,42 +1090,50 @@ function setReader(enabled, { automatic = false } = {}) {
 if (primaryInstance)
   app.whenReady().then(async () => {
     planTools=await import('../src/duo-plans.mjs');
-    const pivotService = require("./catalog-service.cjs").createCatalogService(
-      app.getPath("userData"),
-    );
-    const previewCatalog = require("./set19-service.cjs").createSet19Service(app.getPath("userData"));
-    const { mergePartnerChampionStatistics } = await import("../src/partner-catalog.mjs");
-    set19Pin = require("./set19-pin.cjs").createSet19Pin(app.getPath("userData"), mergePartnerChampionStatistics);
-    set19Pin.setCatalog((await previewCatalog.get()).snapshot);
-    function setPreviewPin(id) {
-      const owner = state.social?.user?.id;
-      if (!accountReady() || !set19Pin.update(owner, id)) return {error:"Não foi possível fixar esta composição."};
-      hideItemTooltip();
-      if (id) state.gameSession = changeSession(state.gameSession, {type:"tab", value:"now"});
-      positionGuide();
-      syncOverlayVisibility();
-      broadcast();
-      socialService?.schedulePublish();
-      return {pinned:currentPreviewId()};
+    ({ recognizeNames: recognizeShopNames, shopAmbiguousNames } = await shopModule);
+    const catalogService = require("./set19-service.cjs").createSet19Service(app.getPath("userData"));
+    const { ACTIVE_SET_REVISION, activeCatalogStatus, compatiblePlan } = await import("../src/season-catalog.mjs");
+    function installSeason(snapshot) {
+      if (!snapshot || snapshot === seasonCatalog?.snapshot) return false;
+      const { data, patch, updatedAt: revision } = snapshot;
+      const rosterChanged = JSON.stringify(champions) !== JSON.stringify(data.champions);
+      seasonCatalog = {data, patch, revision, snapshot};
+      if (rosterChanged) {
+        champions.splice(0, champions.length, ...data.champions);
+        for (const key of Object.keys(championById)) delete championById[key];
+        Object.assign(championById, Object.fromEntries(champions.map(champion => [champion.id, champion])));
+        purchases = new PurchaseTracker(champions);
+        state.shopTargets = normalizeShopTargets(state.shopTargets, championById);
+        state.slots = [];
+        if (readerProcess) setReader(true);
+      }
+      return true;
     }
-    ipcMain.handle("catalog:set19", async (event, action) => {
+    installSeason((await catalogService.get()).snapshot);
+    let previousPreviewPin;
+    try {
+      previousPreviewPin = JSON.parse(fs.readFileSync(path.join(app.getPath("userData"), "overlay-set19-v1.json"), "utf8"));
+    } catch { /* No preview pin to migrate. */ }
+    function livePreviewPin(previous) {
+      const comps = Object.values(seasonCatalog.snapshot.sources).flatMap(source => source.comps);
+      return comps.find(comp => comp.id === previous.id) || comps.find(comp =>
+        comp.source.name === previous.comp?.source?.name &&
+        comp.carry === previous.comp.carry &&
+        comp.champions.length === previous.comp.champions?.length &&
+        comp.champions.every(id => previous.comp.champions.includes(id))
+      ) || null;
+    }
+    ipcMain.handle("catalog:get", async (event) => {
+      if (!mainSender(event)) return null;
+      const result = await catalogService.get();
+      return activeCatalogStatus(result.snapshot, result.errors);
+    });
+    ipcMain.handle("catalog:refresh", async (event, force) => {
       if (!mainSender(event) || !accountReady()) return null;
-      const result = action === "get" ? await previewCatalog.get() : await previewCatalog.refresh(action === "manual");
-      const previous = currentPreviewComp();
-      set19Pin.setCatalog(result.snapshot);
-      if (previous !== currentPreviewComp()) { hideItemTooltip(); positionGuide(); syncOverlayVisibility(); broadcast(); }
-      return result;
+      const result = await catalogService.refresh(force === true);
+      if (installSeason(result.snapshot)) broadcast(true);
+      return activeCatalogStatus(result.snapshot, result.errors);
     });
-    ipcMain.handle("catalog:set19-pin", (event, id) => {
-      if (!mainSender(event) || (id !== null && typeof id !== "string")) return {error:"Composição inválida."};
-      return setPreviewPin(id);
-    });
-    ipcMain.handle("catalog:get", (event) =>
-      mainSender(event) ? pivotService.get() : null,
-    );
-    ipcMain.handle("catalog:refresh", (event, force) =>
-      mainSender(event)&&accountReady() ? pivotService.refresh(force === true) : null,
-    );
     ipcMain.handle("guide:build", (event, id) => {
       if (!accountReady()||!panelSender(event)) return false;
       const build = state.saved?.comps?.find(
@@ -1157,7 +1147,7 @@ if (primaryInstance)
     });
     ipcMain.handle('guide:comp',(event,id)=>{
       if (!accountReady() || !panelSender(event) || typeof id !== "string") return false;
-      return currentPreviewComp() ? !setPreviewPin(id).error : selectGuideComposition(id,true);
+      return selectGuideComposition(id,true);
     });
     startupLog(`Starting ${app.getVersion()}`);
     try {
@@ -1165,9 +1155,13 @@ if (primaryInstance)
       if ([1, 2].includes(saved?.version)) {
         state.saved = saved;
         state.gameSession = normalizeSession(saved.gameSession);
+        if (saved.dataRevision !== ACTIVE_SET_REVISION) {
+          const fresh = freshSession();
+          state.gameSession = {...state.gameSession, matchId: fresh.matchId, round: fresh.round, ended: fresh.ended, context: fresh.context, purchases: fresh.purchases};
+        }
         state.overlayLayout=normalizeOverlayLayout(saved.overlayLayout);
         state.shopTargets=normalizeShopTargets(saved.shopTargets,championById);
-        state.overlayPlans=Object.fromEntries((saved.comps||[]).map(c=>[c.id,planTools.normalizeWorkingPlan(c,saved.overlayPlans?.[c.id],championById)]).filter(([,v])=>v));
+        state.overlayPlans=Object.fromEntries((saved.comps||[]).filter(c=>compatiblePlan(c,championById)).map(c=>[c.id,planTools.normalizeWorkingPlan(c,saved.overlayPlans?.[c.id],championById)]).filter(([,v])=>v));
       }
     } catch {
       /* First launch. */
@@ -1175,7 +1169,7 @@ if (primaryInstance)
     state.graphicsPreferences = readGraphicsPreferences(graphicsFile(), state.saved);
     socialService=new SocialService({directory:app.getPath('userData'),safeStorage,bootId:await readBootId(),
       getLocal:()=>{
-        const shareable = !currentPreviewComp() && state.saved?.personalCompOwner === state.social?.user?.id;
+        const shareable = state.saved?.personalCompOwner === state.social?.user?.id;
         return planTools.sharingPayload(shareable ? state.guideComp : null, shareable ? state.overlayPlans?.[state.pinned] : null, state.gameSession, championById, shareable ? state.shopTargets : null);
       },
       normalizePlan:value=>planTools.normalizeSharedPlan(value,championById),
@@ -1266,7 +1260,12 @@ if (primaryInstance)
       app.quit();
     });
     ipcMain.handle("state:get", event => ({
-      ...(mainSender(event) ? {...state, set19Pinned: currentPreviewId()} : set19Pin.project(state)),
+      ...state,
+      seasonCatalog: {data: seasonCatalog.data, patch: seasonCatalog.patch, revision: seasonCatalog.revision},
+      migratedPin: mainSender(event) && state.saved?.dataRevision !== ACTIVE_SET_REVISION &&
+        previousPreviewPin?.owner && previousPreviewPin.owner === state.social?.user?.id
+        ? livePreviewPin(previousPreviewPin)
+        : null,
       overlayVisible: Boolean(launcherWindow?.isVisible()),
       guideInteractive: overlayGate.interacting,
       overlayArmed: overlayEnabled,
@@ -1303,7 +1302,6 @@ if (primaryInstance)
     ipcMain.handle('plan:edit',(event,action)=>{
       if(!accountReady())return {error:'Entre na sua conta para usar o planejador.'};
       if(!mainSender(event)&&!panelSender(event))return {error:'Janela sem permissão.'};
-      if (panelSender(event) && currentPreviewComp()) return {error:"O guia PBE está em modo de consulta."};
       const current=action?.compId===state.pinned;
       if(!current&&(!mainSender(event)||action?.type!=='restore'))return {error:'Escolha uma comp antes de editar.'};
       const base=current?state.baseGuideComp:state.saved?.comps?.find(c=>c.id===action.compId);if(!base)return {error:'Escolha uma comp no aplicativo.'};
@@ -1437,11 +1435,11 @@ if (primaryInstance)
       return false;
     });
     ipcMain.handle('overlay:action',(event,action)=>{
-      if(action?.type==='layoutReady'&&(state.overlayLayout.presentation!=='integrated'||!launcherWindow||event.sender!==launcherWindow.webContents))return false;
+      if(action?.type==='layoutReady'&&!overlaySender(event))return false;
       return accountReady()&&(mainSender(event)||overlaySender(event))?performOverlayAction(action):false;
     });
     ipcMain.handle('shop:target',(event,action)=>{
-      if(!accountReady()||(!mainSender(event)&&!panelSender(event))||panelSender(event)&&currentPreviewComp())return false;
+      if(!accountReady()||(!mainSender(event)&&!panelSender(event)))return false;
       if(!['buy','requests'].includes(action?.list)||!['set','remove','toggle'].includes(action?.type)||typeof action?.id!=='string'||!Object.hasOwn(championById,action.id)||(action.type==='toggle'&&action.list!=='buy'))return false;
       const inherited=planTools.shoppingWishes(state.guideComp,state.overlayPlans?.[state.pinned],state.gameSession,championById);
       state.shopTargets=editShopTargets(state.shopTargets,action,championById,inherited);
@@ -1454,9 +1452,7 @@ if (primaryInstance)
       if(!accountReady())return false;
       if (!panelSender(event) && !mainSender(event))
         return false;
-      const preview = panelSender(event) ? currentPreviewComp() : null;
-      if (action?.compId !== (preview?.id || state.pinned)) return false;
-      if (preview && !["tab","side","collapse","guide-expand","shop-only"].includes(action?.type)) return false;
+      if (action?.compId !== state.pinned) return false;
       if (["level", "level-mode"].includes(action?.type) && !overlayPreview) return false;
       if (
         ![
@@ -1475,7 +1471,7 @@ if (primaryInstance)
         ].includes(action?.type)
       )
         return false;
-      return action.type==='shop-only'?toggleShopOnly():updateGame(action);
+      return action.type==='shop-only'?performOverlayAction({type:'summaryToggle'}):updateGame(action);
     });
     ipcMain.handle("reader:set", (event, enabled) =>
       mainSender(event) || panelSender(event)
@@ -1510,8 +1506,8 @@ if (primaryInstance)
     globalShortcut.register("CommandOrControl+Shift+Q", () => app.quit());
     globalShortcut.register("CommandOrControl+Shift+G", () => {
       if(overlayEnabled){
-        if(state.overlayLayout.activePanel||state.overlayLayout.pinnedPanel)performOverlayAction({type:'hidePanels'});
-        else if(lastVisiblePanels){state.overlayLayout=normalizeOverlayLayout(lastVisiblePanels);showGuide();save();broadcast();}
+        if(state.overlayLayout.activePanel)performOverlayAction({type:'hidePanels'});
+        else if(lastVisiblePanel)performOverlayAction({type:'open',panel:lastVisiblePanel});
       }
     });
     startPresenceWatch();
@@ -1543,9 +1539,8 @@ app.on("before-quit", () => {
   save();
   clearReader();
   overlayWindow?.destroy();
-  guideWindow?.destroy();
+  backdropWindow?.destroy();
   launcherWindow?.destroy();
-  pinnedWindow?.destroy();
   itemTooltipWindow?.destroy();
   void stopLevelWorker();
 });

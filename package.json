@@ -52,6 +52,7 @@
       "src/generated/pivot-registry.json",
       "src/pivot-catalog.mjs",
       "src/partner-catalog.mjs",
+      "src/season-catalog.mjs",
       "src/generated/partner-catalog.json",
       "src/generated/set19.json",
       "src/generated/workspace.json",

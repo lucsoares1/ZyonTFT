@@ -256,8 +256,6 @@ export function AbsolTopBar({
   pageTitle,
   setLabel,
   patchLabel,
-  seasonPreview,
-  onSeasonPreview,
   duoPartner,
   duoConnected,
   duoNotices,
@@ -273,8 +271,6 @@ export function AbsolTopBar({
   pageTitle: string;
   setLabel: string;
   patchLabel: string;
-  seasonPreview: boolean;
-  onSeasonPreview: (preview: boolean) => void;
   duoPartner?: string | null;
   duoConnected: boolean;
   duoNotices: number;
@@ -315,12 +311,6 @@ export function AbsolTopBar({
 
   function pick(id: string) {
     onSelectTab(id);
-    setOpen(false);
-    menuButton.current?.focus({ preventScroll: true });
-  }
-
-  function pickSeason(preview: boolean) {
-    onSeasonPreview(preview);
     setOpen(false);
     menuButton.current?.focus({ preventScroll: true });
   }
@@ -404,11 +394,7 @@ export function AbsolTopBar({
                 <div className="zy-absol-nav__meta">
                   <div>
                     <small>TEMPORADA</small>
-                    <div className="zy-season-switch" role="group" aria-label="Temporada">
-                      <button type="button" aria-pressed={!seasonPreview} onClick={() => pickSeason(false)}>Set {setLabel}</button>
-                      <button type="button" aria-pressed={seasonPreview} onClick={() => pickSeason(true)}>Set 19 <small>PBE</small></button>
-                    </div>
-                    <span>{seasonPreview ? "Prismatic Tour" : `Patch ${patchLabel}`}</span>
+                    <span>Set {setLabel} · Patch {patchLabel}</span>
                   </div>
                   <div>
                     <small>MODO DUPLA</small>

@@ -7,7 +7,6 @@ import "@fontsource/jost/500.css";
 import "@fontsource/jost/600.css";
 import "@fontsource/jost/700.css";
 import App from "./App";
-import { Set19Workspace } from "./Set19Workspace";
 import "./styles.css";
 import "./workspace.css";
 import "./tft-visuals.css";
@@ -54,13 +53,14 @@ import "./overlay-comp-library.css";
 import { applyGraphicsPreferences } from "./graphics-preferences";
 import './app-cursors.css';
 import './graphics-settings.css';
+import './account-entry.css';
 
 const surface = new URLSearchParams(location.search).get("view");
 if (!surface) {
   let saved;
   try { saved = JSON.parse(localStorage.getItem("zyon:v1") || "null"); } catch { /* Use defaults. */ }
   applyGraphicsPreferences(saved?.graphicsMode, saved?.customCursor);
-} else if (["overlay", "launcher", "guide", "panel", "item-tooltip"].includes(surface)) {
+} else if (["overlay", "launcher", "item-tooltip"].includes(surface)) {
   const sync = (state: { graphicsPreferences?: { graphicsMode?: unknown }; saved?: { graphicsMode?: unknown } }) =>
     applyGraphicsPreferences(state.graphicsPreferences?.graphicsMode ?? state.saved?.graphicsMode, false, false);
   window.zyon?.getState().then(sync).catch(() => {});
@@ -75,6 +75,6 @@ createRoot(document.getElementById("root")!).render(
         <feComposite in="SourceGraphic" in2="iconAlpha" operator="in" />
       </filter>
     </svg>
-    {surface === "set19" ? <Set19Workspace /> : <App />}
+    <App />
   </React.StrictMode>,
 );

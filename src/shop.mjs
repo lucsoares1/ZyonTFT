@@ -41,24 +41,43 @@ export function matchShop(slots, selected) {
   });
 }
 
-export function recognizeNames(rawSlots, champions) {
+const shopNameIndexes = new WeakMap();
+
+function shopIndex(champions) {
+  const previous = shopNameIndexes.get(champions);
+  if (previous && previous.first === champions[0]) return previous;
   const aliases = new Map();
-  const traitsById=new Map(champions.map(c=>[c.id,c.traits||[]]));
-  champions.forEach((c) =>
-    [c.name, c.id, ...(c.aliases || [])].forEach((a) =>
-      aliases.set(normalizeName(a), c.id),
-    ),
-  );
-  return Array.from({ length: 5 }, (_, i) => {
-    const words = String(rawSlots[i] ?? "")
-      .split(/\r?\n/)
-      .map(normalizeName)
-      .filter(Boolean);
-    for (const word of words) {
-      const id = aliases.get(word);
-      if (id) return { id, confidence: 1, traits:[...traitsById.get(id)] };
+  for (const champion of champions) {
+    for (const name of new Set([champion.name, champion.id, ...(champion.aliases || [])].map(normalizeName))) {
+      if (!name) continue;
+      const candidates = aliases.get(name) || [];
+      candidates.push(champion);
+      aliases.set(name, candidates);
     }
-    return { id: null, confidence: 0, traits:[] };
+  }
+  const index = { first: champions[0], aliases };
+  shopNameIndexes.set(champions, index);
+  return index;
+}
+
+export function shopAmbiguousNames(champions) {
+  return [...shopIndex(champions).aliases].filter(([, candidates]) => candidates.length > 1).map(([alias]) => alias);
+}
+
+export function recognizeNames(rawSlots, champions) {
+  const { aliases } = shopIndex(champions);
+  return Array.from({ length: 5 }, (_, i) => {
+    const words = String(rawSlots[i] ?? "").split(/\r?\n/).map(normalizeName).filter(Boolean);
+    for (const word of words) {
+      const candidates = aliases.get(word) || [];
+      const matchingTraits = candidates.length > 1 ? candidates.filter(candidate =>
+        candidate.traits?.some(trait => words.includes(normalizeName(trait)) &&
+          candidates.every(other => other === candidate || !other.traits?.includes(trait)))) : candidates;
+      const champion = matchingTraits.length === 1 ? matchingTraits[0] : null;
+      if (champion) return { id: champion.id, confidence: 1, traits: [...(champion.traits || [])] };
+      if (candidates.length > 1) break;
+    }
+    return { id: null, confidence: 0, traits: [] };
   });
 }
 

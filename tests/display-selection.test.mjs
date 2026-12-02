@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 const require=createRequire(import.meta.url);
 const {selectDisplay,displaySignature}=require('../electron/display-selection.cjs');
-const {moduleBounds,overlayAction}=require('../electron/overlay-modules.cjs');
+const {launcherBounds,normalizeOverlayLayout,overlayAction}=require('../electron/overlay-modules.cjs');
 const {captureMonitor}=require('../electron/calibration-capture.cjs');
 
 const displays=[
@@ -34,9 +34,9 @@ test('integrated overlay stays inside the chosen DIP display at different resolu
   for(const [pixelsWide,pixelsHigh] of [[1280,720],[1920,1080],[2560,1440],[3840,2160],[3440,1440],[1080,1920]])for(const scale of [1,1.25,1.5,2]){
     const display={x:-2200,y:-400,width:Math.round(pixelsWide/scale),height:Math.round(pixelsHigh/scale)};
     for(const count of [8,9,12])for(const panel of [null,'comp','champions','duo','status']){
-      let layout=overlayAction({launcherPosition:{x:9999,y:9999}},{type:'setPresentation',value:'integrated'});
+      let layout=normalizeOverlayLayout({launcherPosition:{x:9999,y:9999}});
       if(panel)layout=overlayAction(layout,{type:'open',panel});
-      const bounds=moduleBounds(display,layout,null,.82,{summaryChampions:count});
+      const bounds=launcherBounds(display,layout,.82,count);
       assert.ok(bounds.x>=display.x&&bounds.y>=display.y);
       assert.ok(bounds.x+bounds.width<=display.x+display.width);
       assert.ok(bounds.y+bounds.height<=display.y+display.height*.82);

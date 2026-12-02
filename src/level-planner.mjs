@@ -9,7 +9,7 @@ export const DEFAULT_LEVEL_CONTEXT = {
   contested: false,
   copies: {},
 };
-const minimumLevel = { 1: 1, 2: 3, 3: 5, 4: 8, 5: 9 };
+const minimumLevel = { 1: 1, 2: 3, 3: 5, 4: 8, 5: 9, 7: 9 };
 const rerollLevel = { 1: 5, 2: 6, 3: 7 };
 const presets = {
   "s18-ap-exodia": {
@@ -78,7 +78,7 @@ const family = (id) => rules.units[id]?.family || id;
 const front = (id, catalog) =>
   rules.units[id]?.frontline ?? catalog[id]?.role === "Linha de frente";
 export const costOdds = (level, cost) =>
-  rules.odds[clamp(level, 1, 10, 6)]?.[cost - 1] || 0;
+  rules.odds[clamp(level, 1, 10, 6)]?.[Math.min(cost, 5) - 1] || 0;
 
 // A retained item holder can stay on the board until its replacement is ready,
 // but that does not extend the published shopping window for that holder.
@@ -483,12 +483,30 @@ export function planForLevel(comp, catalog, value = {}) {
       context.level < minimumLevel[catalog[id].cost] &&
       !(context.copies[id] > 0),
   );
+  // Shop purchases can prepare the next published formation. The regular
+  // rolling threshold is stricter than the chance of seeing a unit naturally.
+  const published = comp.source?.set === 19 && comp.style !== "Personalizada";
+  const available = id => catalog[id] && !comp.excludedChampions?.includes(id) &&
+    (context.copies[id] || 0) < upgradeGoal(id) &&
+    (context.copies[id] > 0 || costOdds(context.level, catalog[id].cost) > 0);
+  if (published) {
+    for (const id of route?.units || []) {
+      if (available(id) && !search.includes(id)) search.push(id);
+    }
+  }
   const reserve = strategy.ids.filter(
     (id) =>
-      !team.ids.includes(id) &&
+      !team.ids.includes(id) && !search.includes(id) &&
       context.level >= minimumLevel[catalog[id].cost] &&
       (context.copies[id] || 0) < upgradeGoal(id),
   );
+  if (published) {
+    const nextStep = comp.pivot?.levels?.find(step => step.level === context.level + 1 && step.units.length);
+    const nextRoute = nextStep && routeAtLevel(comp, catalog, { ...context, level: nextStep.level });
+    for (const id of nextRoute?.units || []) {
+      if (available(id) && !search.includes(id) && !reserve.includes(id)) reserve.push(id);
+    }
+  }
   const retained = previous
     ? team.ids.filter((id) => previous.ids.includes(id))
     : [];

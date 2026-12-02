@@ -79,7 +79,7 @@
 }
 
 /* Global high-contrast focus-visible ring (eliminates legacy blue outlines everywhere) */
-:is(.zyon-absol-shell, .studio-dialog, .zy-companion, .zy-task-panel, .zy-comp-details, .overlay-champions, .zy-duo-surface, .entry-screen) :is(button, a, input, select, textarea, summary):focus-visible:where(:not(.studio-name)) {
+:is(.zyon-absol-shell, .studio-dialog, .zy-companion, .zy-task-panel, .zy-comp-details, .overlay-champions, .zy-duo-surface, .entry-screen) :is(button, a, input, select, textarea, summary):focus-visible:where(:not(.studio-name, .entry-field-control input)) {
   outline: 2px solid var(--abs-lime) !important;
   outline-offset: 2px !important;
 }
@@ -1543,8 +1543,7 @@
   .calibration-launch,
   .calibration-apply,
   .account-duo-action
-),
-.entry-screen .entry-submit {
+) {
   background: var(--abs-lime) !important;
   border-color: var(--abs-lime) !important;
   color: var(--abs-ground) !important;
@@ -1558,8 +1557,7 @@
   .social-panel .duo-invite-button:hover:not(:disabled),
   .calibration-launch:hover,
   .calibration-apply:hover
-),
-.entry-screen .entry-submit:hover:not(:disabled) {
+) {
   background: var(--abs-crimson) !important;
   border-color: var(--abs-crimson) !important;
   color: #fff !important;
@@ -1905,57 +1903,6 @@
 /* ==========================================================================
    12. Entry/Account Screen — full rebrand
    ========================================================================== */
-.entry-screen {
-  background: var(--abs-ground) !important;
-}
-.entry-screen::before {
-  background: radial-gradient(ellipse at 18% 44%, #e22c4b12, transparent 55%), linear-gradient(110deg, transparent 56%, #c1ff4608) !important;
-}
-.entry-topbar { -webkit-app-region: drag; }
-.entry-brand > .zyon-mark { filter: brightness(0) saturate(100%) invert(89%) sepia(56%) saturate(629%) hue-rotate(30deg) brightness(105%) contrast(103%) !important; }
-.entry-brand > span { color: var(--abs-white) !important; }
-.entry-brand small { color: var(--abs-muted) !important; }
-.entry-window-controls > span { color: var(--abs-muted) !important; }
-.entry-window-controls button { color: var(--abs-muted) !important; border-radius: 0 !important; }
-.entry-window-controls button:hover { color: #fff !important; background: var(--abs-raised) !important; }
-.entry-world h1 em { color: var(--abs-lime) !important; }
-.entry-world-label > span { background: var(--abs-crimson) !important; box-shadow: 0 0 14px #e22c4b55 !important; border-radius: 0 !important; }
-.entry-screen .entry-access { background: var(--abs-surface) !important; border-color: #ffffff2a !important; border-radius: 0 !important; box-shadow: none !important; }
-.entry-screen .entry-account-mark { background: var(--abs-raised) !important; border-color: #ffffff30 !important; border-radius: 0 !important; }
-.entry-screen .entry-account-mark .zyon-mark { filter: brightness(0) saturate(100%) invert(89%) sepia(56%) saturate(629%) hue-rotate(30deg) brightness(105%) contrast(103%) !important; }
-.entry-screen .entry-board-caption { background: var(--abs-surface) !important; border-color: #ffffff20 !important; border-radius: 0 !important; box-shadow: none !important; }
-.entry-screen .entry-mode { border-color: #ffffff2e !important; background: var(--abs-deep) !important; border-radius: 0 !important; }
-.entry-screen .entry-mode > span { background: var(--abs-lime) !important; box-shadow: none !important; border-radius: 0 !important; border-color: transparent !important; }
-.entry-screen .entry-mode button { background: transparent !important; color: var(--abs-muted) !important; border-radius: 0 !important; }
-.entry-screen .entry-mode button[aria-pressed=true] { background: var(--abs-lime) !important; color: var(--abs-ground) !important; }
-.entry-screen .entry-mode button[aria-pressed=true] svg { color: var(--abs-ground) !important; }
-.entry-screen .entry-form .entry-input,
-.entry-screen .entry-form .entry-name-field { background: var(--abs-surface) !important; border-color: #ffffff2e !important; border-radius: 0 !important; }
-.entry-screen .entry-form .entry-input:focus-within,
-.entry-screen .entry-form .entry-name-field:focus-within { background: var(--abs-raised) !important; border-color: var(--abs-lime) !important; }
-.entry-screen .entry-form .entry-input::before,
-.entry-screen .entry-form .entry-name-field::before { background: var(--abs-lime) !important; }
-.entry-screen .entry-form .entry-input:focus-within > svg { color: var(--abs-lime) !important; }
-.entry-screen .entry-form input { caret-color: var(--abs-lime) !important; color: var(--abs-white) !important; }
-.entry-screen .entry-form input:-webkit-autofill { -webkit-text-fill-color: var(--abs-white) !important; box-shadow: 0 0 0 1000px var(--abs-surface) inset !important; }
-.entry-screen .entry-form input::placeholder { color: var(--abs-muted) !important; }
-.entry-screen .entry-name-fields input { background: var(--abs-surface) !important; border-color: #ffffff2e !important; border-radius: 0 !important; color: var(--abs-white) !important; }
-.entry-screen .entry-name-fields input:focus-visible { border-color: var(--abs-lime) !important; outline-color: #c1ff4644 !important; }
-.entry-screen .entry-submit { background: var(--abs-lime) !important; border-color: var(--abs-lime) !important; color: var(--abs-ground) !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); box-shadow: none !important; }
-.entry-screen .entry-submit:hover:not(:disabled) { background: var(--abs-crimson) !important; border-color: var(--abs-crimson) !important; color: #fff !important; }
-.entry-screen .entry-submit::after { display: none !important; }
-.entry-screen .entry-switch button { color: var(--abs-lime) !important; }
-.entry-screen .entry-error { background: #2b1925 !important; border-color: #714357 !important; border-radius: 0 !important; }
-.entry-screen .entry-notice { background: #c1ff4612 !important; border-color: #c1ff4644 !important; color: var(--abs-lime) !important; border-radius: 0 !important; }
-.entry-screen .entry-access-footer { border-top-color: #ffffff1a !important; }
-.entry-screen .entry-board-grid i { background: var(--abs-lime) !important; }
-.entry-screen .entry-board-grid i::after { background: var(--abs-ground) !important; }
-.entry-screen .entry-piece { background: linear-gradient(145deg, var(--abs-lime), #c1ff4660, var(--abs-raised)) !important; }
-.entry-screen .entry-piece > span { background: var(--abs-surface) !important; }
-.entry-screen .entry-features svg { color: var(--abs-lime) !important; }
-.entry-screen .entry-features { color: var(--abs-muted) !important; }
-.entry-screen .entry-access { border-radius: 0 !important; }
-
 /* Account profile */
 .account-profile-identity > span:first-child { background: var(--abs-lime) !important; border-color: var(--abs-lime) !important; color: var(--abs-ground) !important; border-radius: 0 !important; }
 .account-profile-card { background: var(--abs-surface) !important; border-color: #ffffff20 !important; border-radius: 0 !important; }
@@ -2470,7 +2417,6 @@
    ========================================================================== */
 :is(.workspace-v4.zyon-reimagined, .game-guide, .entry-screen, .studio-dialog, .calibration-dialog, .zy-comp-details, .zy-companion, .zy-task-panel, .zy-duo-surface, .overlay-champions) :is(
   button, input, select, textarea, .search-field,
-  .entry-input, .entry-name-field,
   img:where(:not(.zy-shell-art):not(.entry-art img):not(.portrait-frame > img)),
   details > summary
 ):where(:not(.zy-duo-surface *)) {

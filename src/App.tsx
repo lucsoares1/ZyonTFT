@@ -1,5 +1,4 @@
 import { LibraryFilter } from "./LibraryFilter";
-import { Set19Frame } from "./Set19Frame";
 import { bindPersonalComps, isPersonalComp } from "./personal-comps.mjs";
 import { usePersonalComps } from "./usePersonalComps";
 import { CompFace } from "./ZyonPieces";
@@ -47,8 +46,8 @@ import {
   dataset,
 } from "./data";
 import { migrateSaved } from "./preferences.mjs";
-import { mergePivot } from "./pivot-catalog.mjs";
-import { pivotSnapshot } from "./data";
+import { compatiblePlan } from "./season-catalog.mjs";
+import { applyCatalogData, bundledCatalogStatus } from "./data";
 import { sourceLogos } from "./source-logos";
 import { PivotTiersContext, PivotAugmentContext } from "./PivotGuide";
 import {augmentCatalog} from './comp-augments.mjs';
@@ -195,7 +194,10 @@ function Overlay() {
   useEffect(() => {
     document.body.classList.add("overlay-body");
     document.documentElement.classList.add("overlay-root");
-    const accept=(next:any)=>setState((previous:any)=>mergeOverlaySnapshot(previous,next));
+    const accept = (next: any) => {
+      applyCatalogData(next?.seasonCatalog);
+      setState((previous: any) => mergeOverlaySnapshot(previous, next));
+    };
     window.zyon?.getState().then(accept);
     const offState=window.zyon?.onState(accept);
     const offShop=window.zyon?.onShop(next=>setState((previous:any)=>mergeShopUpdate(previous,next)));
@@ -270,9 +272,7 @@ export default function App() {
   if (new URLSearchParams(location.search).get("view") === "overlay")
     return <Overlay />;
   if (new URLSearchParams(location.search).get("view") === "item-tooltip") return <NativeOverlayTooltip/>;
-  if (new URLSearchParams(location.search).get("view") === "launcher") return <GameGuide launcher/>;
-  if (["guide","panel"].includes(new URLSearchParams(location.search).get("view")||""))
-    return <GameGuide />;
+  if (new URLSearchParams(location.search).get("view") === "launcher") return <GameGuide />;
   return <UpdateProvider><AccountGate><Workbench /></AccountGate></UpdateProvider>;
 }
 const LibraryCompSummary = memo(function LibraryCompSummary({
@@ -307,13 +307,6 @@ function Workbench() {
   const customCursor = saved.customCursor !== false;
   useLayoutEffect(() => applyGraphicsPreferences(quality, customCursor), [quality, customCursor]);
   const [tab, setTab] = useState("comps");
-  const [seasonPreview, setSeasonPreview] = useState(false);
-  const [previewPinnedId, setPreviewPinnedId] = useState<string | null>(null);
-  const [previewVisited, setPreviewVisited] = useState(false);
-  function selectSeason(preview: boolean) {
-    if (preview) setPreviewVisited(true);
-    setSeasonPreview(preview);
-  }
   const [editProfileOnOpen, setEditProfileOnOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [styleFilter, setStyleFilter] = useState("Todas");
@@ -326,7 +319,7 @@ function Workbench() {
   ];
   const tierOptions = [
     { value: "Todas", label: "Todos os tiers" },
-    ...tierSections.filter(section => section.id !== "legacy" && saved.comps.some(comp => compTier(comp) === section.id))
+    ...tierSections.filter(section => section.id !== "legacy" && saved.comps.some(comp => compTier(comp, dataset) === section.id))
       .map(section => ({ value: section.id, label: section.title })),
   ];
   const [libraryScope, setLibraryScope] = useState("all");
@@ -373,22 +366,28 @@ function Workbench() {
     if (removeCandidate && !removeDialog.current?.open) removeDialog.current?.showModal();
   }, [removeCandidate]);
   const [catalogStatus, setCatalogStatus] = useState<any>({
-    snapshot: pivotSnapshot,
-    error: null,
+    ...bundledCatalogStatus,
   });
   const personal = usePersonalComps(social?.user?.id, hydrated, saved, setSaved, catalogStatus.snapshot.comps);
   const [catalogBusy, setCatalogBusy] = useState(false);
   const catalogAugments=useMemo(()=>augmentCatalog(catalogStatus.snapshot),[catalogStatus.snapshot]);
   function applyCatalog(result: any) {
     if (!result?.snapshot) return;
+    applyCatalogData({ data: result.data, patch: result.snapshot.edition.patch, revision: result.snapshot.fetchedAt });
     setCatalogStatus(result);
     setSaved((prev) => {
-      const comps = mergePivot(prev.comps, result.snapshot.comps) as Comp[];
-      const pinned = comps.find((c) => c.id === prev.pinned);
+      const personal = prev.comps.filter(isPersonalComp);
+      const personalIds = new Set(personal.map((comp) => comp.id));
+      const comps = [...result.snapshot.comps.filter((comp: Comp) => !personalIds.has(comp.id)), ...personal];
+      const currentPin = prev.comps.find((comp) => comp.id === prev.pinned);
+      if (currentPin && compatiblePlan(currentPin, byId) && !comps.some((comp: Comp) => comp.id === currentPin.id)) comps.push(currentPin);
+      const pinned = comps.find((comp: Comp) => comp.id === prev.pinned && compatiblePlan(comp, byId));
       return {
         ...prev,
         comps,
-        selected: pinned?.pivot ? pinned.champions : prev.selected,
+        active: comps.some((comp: Comp) => comp.id === prev.active && compatiblePlan(comp, byId)) ? prev.active : comps[0].id,
+        pinned: pinned?.id ?? null,
+        selected: pinned ? effectiveComp(pinned, prev.overlayPlans?.[pinned.id], byId).champions : [],
       };
     });
   }
@@ -413,8 +412,6 @@ function Workbench() {
       applyCatalog(result);
       return refreshCatalog();
     });
-    // The service enforces its six-hour cache. Check more often so a timer
-    // just before expiry cannot postpone fresh data for another six hours.
     const timer=setInterval(()=>void refreshCatalog(),300000);
     return ()=>clearInterval(timer);
   }, [hydrated]);
@@ -438,8 +435,8 @@ function Workbench() {
   );
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeBase =
-    saved.comps.find((c) => c.id === saved.active) || saved.comps[0] || initialComps[0];
-  const pinnedBase = saved.comps.find((c) => c.id === saved.pinned);
+    saved.comps.find((c) => c.id === saved.active && compatiblePlan(c, byId)) || saved.comps.find(c => compatiblePlan(c, byId)) || initialComps[0];
+  const pinnedBase = saved.comps.find((c) => c.id === saved.pinned && compatiblePlan(c, byId));
   const active=effectiveComp(activeBase,saved.overlayPlans?.[activeBase.id],byId) as Comp;
   const pinned=effectiveComp(pinnedBase,pinnedBase?saved.overlayPlans?.[pinnedBase.id]:null,byId) as Comp|undefined;
   const selected =
@@ -492,14 +489,20 @@ function Workbench() {
     if (!window.zyon) return;
     window.zyon.getState().then((data) => {
       setCompSelectionRevision(data.compSelectionRevision||0);
-      setPreviewPinnedId(data.set19Pinned || null);
-      if (data?.saved)
+      applyCatalogData(data.seasonCatalog);
+      if (data?.saved || data?.migratedPin) {
+        const migrated = migrateSaved(data.saved, defaults, champions, dataset.revision) as Saved;
+        const comp = data.migratedPin as Comp | undefined;
         setSaved({
-          ...migrateSaved(data.saved, defaults, champions, dataset.revision),
+          ...migrated,
+          ...(comp ? {
+            comps: migrated.comps.some(entry => entry.id === comp.id) ? migrated.comps.map(entry => entry.id === comp.id ? comp : entry) : [comp, ...migrated.comps],
+            active: comp.id, pinned: comp.id, selected: comp.champions,
+          } : {}),
           ...data.graphicsPreferences,
           source: data.readerActive ? "ocr" : "demo",
         });
-      else if (data?.graphicsPreferences)
+      } else if (data?.graphicsPreferences)
         setSaved(previous => ({ ...previous, ...data.graphicsPreferences }));
       setOverlay(Boolean(data?.overlayArmed ?? data?.overlayVisible));
       setReader(Boolean(data?.readerActive));
@@ -507,8 +510,7 @@ function Workbench() {
     });
     window.zyon.displays().then(setMonitors);
     const stopOverlay = window.zyon.onOverlay(setOverlay);
-    const stopPin = window.zyon.onState?.(state => setPreviewPinnedId(state.set19Pinned || null));
-    return () => { stopOverlay?.(); stopPin?.(); };
+    return () => stopOverlay?.();
   }, []);
   useEffect(() => {
     if (!hydrated || !personal.ready) return;
@@ -609,24 +611,7 @@ function Workbench() {
       setStatus("Leitura pausada");
     }
   }
-  const pin = useCallback(async (target: Comp) => {
-    try {
-      const native = await window.zyon?.getState();
-      if (native?.set19Pinned) {
-        const result = await window.zyon?.set19Pin?.(null);
-        if (result?.pinned !== null) {
-          notify(result?.error || "Não foi possível remover o guia PBE do overlay.");
-          return;
-        }
-        const resolved = effectiveComp(target, saved.overlayPlans?.[target.id], byId) as Comp;
-        update({ pinned: target.id, selected: resolved.champions });
-        notify(`${target.name} fixada no overlay.`);
-        return;
-      }
-    } catch {
-      notify("Não foi possível atualizar o overlay.");
-      return;
-    }
+  const pin = useCallback((target: Comp) => {
     if (saved.pinned === target.id) {
       update({ pinned: null });
       notify("Comp desafixada. Os destaques da loja foram limpos.");
@@ -741,7 +726,7 @@ function Workbench() {
   };
   const matching = saved.comps.filter(
     (c) =>
-      `${c.name} ${c.champions.map((id) => byId[id]?.name).join(" ")}`
+      compatiblePlan(c, byId) && `${c.name} ${c.champions.map((id) => byId[id]?.name).join(" ")}`
         .toLowerCase()
         .includes(query.toLowerCase()) &&
       (libraryScope === "personal" || styleFilter === "Todas" || c.style === styleFilter) &&
@@ -763,7 +748,7 @@ function Workbench() {
     setGuideTab(section);setEditor(false);setExpanded(true);
     requestAnimationFrame(()=>document.querySelector(`.comp-row[data-comp-id="${comp.id}"]`)?.scrollIntoView({block:"start",behavior:reducedVisualMotion()?"auto":"smooth"}));
   }
-  const displayedPin = previewPinnedId ? null : saved.pinned;
+  const displayedPin = saved.pinned;
   const planAsideProps={comp:pinned && displayedPin?{...pinned,champions:saved.selected}:undefined,owned:pinned?saved.checklists?.[pinned.id]||[]:[],onOwnedChange:(owned:string[])=>{if(pinned)setSaved(prev=>({...prev,checklists:{...prev.checklists,[pinned.id]:owned}}))},overlay,reader,hits,onPlanner:()=>{if(pinned)update({active:pinned.id});setTab('planner')},onOverlay:toggleOverlay,onUnpin:()=>update({pinned:null}),onSettings:()=>setTab('overlay'),onGuide:(section:GuideTab)=>{if(pinned)exploreComp(pinned,section)}};
   const duoConnected = Boolean(social?.session && social?.partner);
   if (!personal.ready) return <main className="app-shell" role="status">Carregando suas comps…</main>;
@@ -794,11 +779,9 @@ function Workbench() {
         <div className="main-shell">
           <img className="zy-shell-art" src={splash(active.carry)} alt="" draggable={false} fetchPriority="high"/>
           <AbsolTopBar
-            tab={seasonPreview ? "set19" : tab}
-            onSelectTab={id=>{setSeasonPreview(false);setEditProfileOnOpen(false);setTab(id);}}
-            seasonPreview={seasonPreview}
-            onSeasonPreview={selectSeason}
-            pageTitle={seasonPreview ? "Prismatic Tour" : pageTitle[tab]}
+            tab={tab}
+            onSelectTab={id=>{setEditProfileOnOpen(false);setTab(id);}}
+            pageTitle={pageTitle[tab]}
             setLabel={String(dataset.set)}
             patchLabel={String(catalogStatus.snapshot.edition.patch)}
             duoPartner={social?.partner?.display_name || null}
@@ -811,8 +794,6 @@ function Workbench() {
             onMinimize={() => window.zyon?.minimize()}
             onClose={() => window.zyon?.close()}
           />
-          {previewVisited && <Set19Frame visible={seasonPreview} graphicsMode={quality} customCursor={customCursor} />}
-          <div className="zy-season-live" hidden={seasonPreview}>
           <div className="workspace-heading">
             <div>
               <EyebrowLoader
@@ -834,7 +815,7 @@ function Workbench() {
                   : tab === "planner"
                     ? "Posicione, equipe e construa o seu próximo tabuleiro."
                     : tab === "champions"
-                      ? "Campeões, características e receitas do set 18."
+                      ? `Campeões, características e receitas do Set ${dataset.set}.`
                       : tab === "overlay"
                         ? "Janela, monitor e leitura local da loja."
                         : tab==='duo' ? 'Contas, amigos e planos compartilhados para jogar em dupla.'
@@ -956,7 +937,7 @@ function Workbench() {
                               className={`comp-row ${c.id === active.id ? "row-selected" : ""} ${c.id === displayedPin ? "row-pinned" : ""} ${c.id === active.id && expanded ? "row-expanded" : ""}`}
                               key={c.id}
                               data-comp-id={c.id}
-                              data-tier={compTier(c)}
+                              data-tier={compTier(c, dataset)}
                               data-pinned={c.id === displayedPin || undefined}
                             >
                               <LibraryCompSummary comp={c} expanded={c.id === active.id && expanded} pinned={displayedPin === c.id}
@@ -1096,7 +1077,7 @@ function Workbench() {
                     {!visible.length && (
                       <div className="empty-library">
                         <Search size={24} />
-                        <p>{libraryScope === "personal" && !query ? "Suas comps salvas vão aparecer aqui." : "Nenhuma comp encontrada."}</p>
+                        <p>{libraryScope === "personal" && !query ? "Suas comps do Set 19 vão aparecer aqui." : "Nenhuma comp encontrada."}</p>
                         {libraryScope === "personal" && !query ? (
                           <button type="button" onClick={createComp}><Plus size={15} />Nova comp</button>
                         ) : <button
@@ -1113,8 +1094,7 @@ function Workbench() {
                   </div>
                   <p className="demo-disclosure">
                     <CircleHelp size={12} />
-                    Set {dataset.set} · Comps Mobalytics conferidas em{" "}
-                    {dataset.checkedAt}. Consulte a fonte e o patch de cada build.
+                    Set {dataset.set} · Consulte a fonte e o patch de cada build.
                   </p>
                 </section>
               </div>
@@ -1187,14 +1167,6 @@ function Workbench() {
                       ))}
                     </select>
                   </label>
-                  <div className="setting-row">
-                    <span>
-                      Painéis separados
-                      <small>
-                        Abra uma tarefa pelos botões no jogo e fixe uma segunda pelo ícone de alfinete.
-                      </small>
-                    </span>
-                  </div>
                 </section>
                 <section className="shop-reader-settings">
                   <header className="settings-section-heading">
@@ -1240,7 +1212,7 @@ function Workbench() {
                   <div>
                     <h3>Fixe uma composição</h3>
                     <p>
-                      Use uma das comps do set 18 ou crie a sua. Os campeões
+                      Use uma das comps do Set {dataset.set} ou crie a sua. Os campeões
                       fixados são a lista de alvos dos badges.
                     </p>
                   </div>
@@ -1272,14 +1244,11 @@ function Workbench() {
                 <div className="help-disclaimer">
                   Zyon é um projeto pessoal independente, sem afiliação ou
                   aprovação da Riot Games. As imagens pertencem à Riot Games.
-                  Catálogo do set 18, com comps do patch 18.6 conferidas em
-                  14/11/2026 no Mobalytics. A curadoria é atualizada
-                  manualmente.
+                  Composições e estatísticas do Set {dataset.set} acompanham as fontes disponíveis.
                 </div>
               </main>
             )}
             {tab==='comps'&&<PlanAside {...planAsideProps}/>}
-          </div>
           </div>
           <footer className="statusbar">
             <span>
