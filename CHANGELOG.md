@@ -1,5 +1,9 @@
 # Zyon TFT
 
+## 0.17.38
+
+Corrige o alinhamento da loja e a leitura do nível e do ouro. As badges de transição voltam a acompanhar o nível confirmado. O log local registra o reconhecimento inicial das cartas e falhas do leitor.
+
 ## 0.17.37
 
 Set 19 como temporada principal, com catálogo atualizado e leitura da loja para os novos campeões. O overlay usa o modo integrado e abre seus menus centralizados. Login e cadastro redesenhados com a splash art do Sett clássico em alta resolução.
