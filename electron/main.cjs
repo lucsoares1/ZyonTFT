@@ -862,8 +862,10 @@ async function processLevel(data, process) {
       state.gameSession.levelMode === "ocr" &&
       state.levelReading.status === "confirmed" &&
       state.levelReading.level !== state.gameSession.context.level
-    )
+    ) {
       updateGame({ type: "ocr-level", value: state.levelReading.level });
+      startupLog(`Shop OCR: level ${state.levelReading.level} confirmed`);
+    }
     state.goldReading = acceptGold(
       state.goldReading,
       goldText,
@@ -994,6 +996,7 @@ function setReader(enabled, { automatic = false } = {}) {
     { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
   );
   const current = readerProcess;
+  let loggedRecognizedShop = false;
   const lines = readline.createInterface({ input: current.stdout });
   lines.on("line", (line) => {
     if (current !== readerProcess) return;
@@ -1018,6 +1021,10 @@ function setReader(enabled, { automatic = false } = {}) {
         if(Date.now()-data.capturedAt>750||!Array.isArray(data.slots)||data.slots.length!==5)return;
         lastShopCapture=Date.now();
         const next=state.gameSession.ended?[]:recognizeShopNames(data.slots,champions);
+        if (!loggedRecognizedShop && next.some(slot => slot.id)) {
+          loggedRecognizedShop = true;
+          startupLog(`Shop OCR: recognized ${next.filter(slot => slot.id).length}/5 cards in first successful frame`);
+        }
         const shopRect=validRect(data.shopRect)?data.shopRect:state.rect;
         const shopCards=Array.isArray(data.shopCards)&&data.shopCards.length===5?data.shopCards.map(r=>r&&['x','y','width','height'].every(k=>Number.isFinite(r[k]))&&r.x>=0&&r.y>=0&&r.width>.02&&r.height>.02&&r.x+r.width<=1.001&&r.y+r.height<=1.001?r:null):null;
         if(JSON.stringify(next)!==JSON.stringify(state.slots)||JSON.stringify(shopRect)!==JSON.stringify(state.shopRect)||JSON.stringify(shopCards)!==JSON.stringify(state.shopCards)){
@@ -1048,7 +1055,10 @@ function setReader(enabled, { automatic = false } = {}) {
       const { levelImage, goldImage, clicks, ...publicData } = data;
       if(state.gameSession.ended){publicData.slots=[];publicData.matchEnded=true;}
       if(data.kind!=='hud')mainWindow?.webContents.send("reader:data", publicData);
-      if (data.error) clearReader();
+      if (typeof data.error === "string") {
+        startupLog("Shop OCR: " + data.error.replace(/\s+/g, " ").slice(0, 300));
+        clearReader(data.error);
+      }
     } catch {
       /* Ignore non-JSON diagnostic output. */
     }

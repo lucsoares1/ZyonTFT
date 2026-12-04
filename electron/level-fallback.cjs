@@ -43,7 +43,7 @@ async function readLevelImage(base64, digits = false) {
             data = second.data;
         }
         const firstLevel = parseLevel(data.text);
-        if (!digits && firstLevel !== null && data.confidence >= 40 && data.confidence < 60) {
+        if (!digits && firstLevel !== null && data.confidence < 60) {
           // The tiny "Nv." label can depress the word score (Nv.9 scores 50).
           // A second, HUD-only pass must agree and meet the normal confidence
           // floor; never turn a bare shop digit into a labelled level.

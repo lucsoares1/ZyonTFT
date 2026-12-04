@@ -48,7 +48,21 @@ public class ZyonWindows {
     double mean=sum/count,deviation=Math.Sqrt(Math.Max(0,square/count-mean*mean));
     return deviation>(vertical?20:90)?-1000:contrast/count-deviation*(vertical?.8:.15)+mean*.025;
   }
+  static bool HasShopControlDivider(System.Drawing.Bitmap image,int left,int top,int slotWidth,int height) {
+    // Buy XP and Refresh share the shop's vertical borders. Their two
+    // horizontal edges around the middle gap distinguish them from a card.
+    foreach(double edge in new double[]{.44,.53}) {
+      bool found=false;
+      for(int y=top+(int)(height*(edge-.025));y<=top+(int)(height*(edge+.025));y++) {
+        double score=BorderScore(image,false,y,left,slotWidth);
+        if(score>21){found=true;break;}
+      }
+      if(!found)return false;
+    }
+    return true;
+  }
   static double ShopEdgeScore(System.Drawing.Bitmap image,int left,int top,int slotWidth,int height) {
+    if(HasShopControlDivider(image,left,top,slotWidth,height))return -1000;
     double total=0;int confirmed=0;
     for(int slot=0;slot<5;slot++) {
       double first=-1000,last=-1000;
@@ -59,7 +73,7 @@ public class ZyonWindows {
       double score=Math.Min(first,last);
       if(score>2){confirmed++;total+=Math.Min(40,score);}
     }
-    return confirmed>=3?total:-1000;
+    return confirmed>=3&&!HasShopControlDivider(image,left,top,slotWidth,height)?total:-1000;
   }
   public static double[] AlignShopFrame(System.Drawing.Bitmap image,double[] frame) {
     int left=(int)Math.Round(frame[0]*image.Width),top=(int)Math.Round(frame[1]*image.Height);
@@ -428,10 +442,9 @@ public class ZyonWindows {
         if([Math]::Abs($frameRect.x-$aligned[0]) -gt .00001){
           $cardRects=@($null,$null,$null,$null,$null);$rectAttempt=@(0L,0L,0L,0L,0L)
           if($frameAligned -and $config.automaticRect){
-            # Use the verified horizontal origin for automatic name crops and
-            # clicks too. Keep manual OCR calibration and HUD crops independent.
-            $left=$bounds.X+[int]($bounds.Width*$aligned[0])
-            [ZyonWindows]::SetShopBounds($left,$cardTop,$totalWidth,$cardHeight)
+            # The verified card offset also moves the default level and gold HUD.
+            # Set-ZyonGeometry retains an explicitly calibrated level region.
+            Set-ZyonGeometry @{x=$aligned[0];y=$rect.y;width=$rect.width;height=$rect.height}
             [ZyonWindows]::ResetVisuals()
             $cachedNames=@('','','','','');$lastRead=@(0L,0L,0L,0L,0L);$pendingClicks=@()
           }
