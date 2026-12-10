@@ -1,5 +1,9 @@
 # Zyon TFT
 
+## 0.17.39
+
+Corrige a inicialização da leitura da loja quando o Windows tem um idioma de OCR instalado, mas a seleção automática pelo perfil do usuário falha. O Zyon passa a tentar o idioma já instalado para voltar a mostrar as badges.
+
 ## 0.17.38
 
 Corrige o alinhamento da loja e a leitura do nível e do ouro. As badges de transição voltam a acompanhar o nível confirmado. O log local registra o reconhecimento inicial das cartas e falhas do leitor.
