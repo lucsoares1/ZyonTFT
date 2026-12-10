@@ -262,6 +262,13 @@ public class ZyonWindows {
     return $task.Result
   }
   $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+  if($null -eq $engine){
+    # Windows can have an OCR pack even when profile languages are unavailable.
+    foreach($language in [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages){
+      $engine=[Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language)
+      if($null -ne $engine){break}
+    }
+  }
   if($null -eq $engine){throw 'Nenhum idioma de OCR instalado. Instale um pacote de idioma do Windows.'}
   function Read-ZyonBitmap($bitmap) {
     $memory=New-Object System.IO.MemoryStream
